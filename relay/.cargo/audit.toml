@@ -45,4 +45,15 @@ ignore = [
     # (libsqlite3-sys 0.39.1, SQLite 3.54.1) instead of ignoring it.
     # REVISIT: drop when sqlx-sqlite allows libsqlite3-sys >=0.39.
     "RUSTSEC-2026-0459", # REVISIT BY 2027-02-12
+
+    # curve25519-dalek AVX-512 scalar multiplication bug (RUSTSEC-2026-0620),
+    # patched >=5.1.0 only, no fixed 4.x. The relay's direct ed25519-dalek 3
+    # copy is bumped to curve25519-dalek 5.1.0. The 4.1.3 copy comes from
+    # jsonwebtoken 11.1 (newest 11.x) -> ed25519-dalek 2.2. Checked 2026-11-30:
+    # in 4.1.3 the AVX-512 (IFMA) code is compiled only with cfg(nightly)
+    # (src/backend/vector/mod.rs, src/backend/mod.rs), which build.rs sets only
+    # on a nightly rustc. The relay builds on stable (Dockerfile rust:1.95-slim,
+    # CI stable), and signs/verifies HS256 only (src/auth.rs), never EdDSA.
+    # REVISIT: drop when jsonwebtoken 12 (ed25519-dalek 3) is adopted.
+    "RUSTSEC-2026-0620", # REVISIT BY 2027-02-28
 ]
