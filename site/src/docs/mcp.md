@@ -9,13 +9,15 @@ templateEngineOverride: md
 
 # MCP server & agents
 
-The fastest way to try 4DA is to plug it into the AI tools you already use. One command:
+The fastest way to try 4DA is to plug it into the AI tools you already use. For Claude Code it is one command:
 
 ```bash
-npx @4da/mcp-server
+claude mcp add --scope user 4da -- npx -y --prefer-offline @4da/mcp-server@6.6.0
 ```
 
-This scans your project, detects your stack, and gives your assistant live vulnerability scanning, dependency health, upgrade planning, and ecosystem intelligence. No API keys. No accounts. Works standalone — no desktop app required.
+Run the server once in a terminal first: `npx -y @4da/mcp-server@6.6.0 --version` should print the version. The first run downloads the package, and an editor gives a server a fixed time to start (Claude Code 30 seconds); a download the editor ends part-way can leave npx with a half-unpacked copy that fails every later start. If that happened, delete the `_npx` folder inside the folder `npm config get cache` prints and start again.
+
+The server scans the project your editor has open, detects your stack, and gives your assistant live vulnerability scanning, dependency health, upgrade planning, and ecosystem intelligence. No API keys. No accounts. Works standalone — no desktop app required.
 
 Requires **Node.js 22.13 or newer** (it uses Node's built-in SQLite, so nothing native is compiled on install). On Node 22.0–22.12 the server only works fully if the optional `better-sqlite3` module can build on your machine.
 
