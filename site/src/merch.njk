@@ -560,7 +560,6 @@ permalink: "/merch.html"
         var sel = card.querySelector('.size-btn.selected');
         if (!sel) return;
         var activeProduct = group.colors[state.colorIdx].product;
-        if (window.posthog) posthog.capture('merch_buy_clicked', { product: activeProduct.title, variant: sel.textContent });
         btn.textContent = '...';
         btn.classList.add('loading');
         createCart(sel.dataset.variantId).then(function(url) {
@@ -690,7 +689,6 @@ permalink: "/merch.html"
         var btn = document.getElementById('featured-buy');
         var c = group.colors[fState.colorIdx];
         var variant = pickDefaultVariant(c.variants);
-        if (window.posthog) posthog.capture('merch_buy_clicked', { product: c.product.title, variant: variant.title, source: 'featured' });
         btn.textContent = '...';
         btn.classList.add('loading');
         createCart(variant.id).then(function(url) {

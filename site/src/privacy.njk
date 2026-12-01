@@ -171,7 +171,7 @@ permalink: "/privacy.html"
 
   <div class="legal-container">
     <h1>Privacy Policy</h1>
-    <p class="effective-date"><strong>4DA Systems Pty Ltd</strong> &middot; Effective Date: 15 March 2026 &middot; Last Updated: 13 November 2026</p>
+    <p class="effective-date"><strong>4DA Systems Pty Ltd</strong> &middot; Effective Date: 15 March 2026 &middot; Last Updated: 1 December 2026</p>
 
     <div class="short-version">
       4DA is a desktop application that runs on your computer. Your data stays on your computer. We do not collect it, we do not transmit it, we do not store it on our servers, and we do not sell it. To check your dependencies, from version 1.0.4 the App downloads public vulnerability archives and compares them on your machine, and sends the names of your packages (never your code, never their versions, never private package names) to the public package registries described in Section 2.6; you can turn that off. Versions 1.0.3 and earlier send the names and versions of your packages (never your code) to OSV.dev and the package registries. This privacy policy exists because the law requires one, but also because we believe you deserve to know exactly how your software works.
@@ -314,8 +314,8 @@ permalink: "/privacy.html"
     <h3>3.1 Data We May Collect</h3>
     <ul>
       <li><strong>Server logs:</strong> Our hosting provider (Cloudflare) may collect standard server log data including IP addresses, browser type, referring pages, and pages visited. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's Privacy Policy</a>.</li>
-      <li><strong>Analytics:</strong> We use <a href="https://posthog.com/privacy">PostHog</a> to understand aggregate traffic patterns. It records page views and a small number of product events (for example, which download button was pressed). It is loaded on every page of this website. We do not use it to build advertising profiles or to track you across other sites.</li>
-      <li><strong>Cookies:</strong> The website may use essential cookies for basic functionality. We do not use third-party advertising cookies or cross-site tracking cookies.</li>
+      <li><strong>Analytics:</strong> None. No page of this website loads an analytics, tracking or session-recording script. The only record of your visit is the server log described above.</li>
+      <li><strong>Cookies:</strong> The website sets no cookies of its own, and uses no advertising or cross-site tracking cookies. The checkout pages you can reach from it are hosted by Stripe (Signal) and Shopify (Store), which set their own cookies under their own policies.</li>
     </ul>
 
     <h3>3.2 Data We Do Not Collect via the Website</h3>
@@ -371,8 +371,7 @@ permalink: "/privacy.html"
         <tr><td>npm, crates.io, PyPI, Go module proxy</td><td>App (dependency checks)</td><td>Package names, including full Go module paths (your IP visible)</td><td>Releases, deprecations and changelogs</td></tr>
         <tr><td>Hugging Face</td><td>App (versions after 1.0.3; once, when a feature first needs the local search model)</td><td>A plain download request (your IP visible)</td><td>Downloading the local embedding model</td></tr>
         <tr><td>User's SMTP provider</td><td>App (optional, user-configured)</td><td>Digest email contents</td><td>Email delivery</td></tr>
-        <tr><td>Cloudflare</td><td>Website</td><td>Server logs, analytics</td><td>Website hosting</td></tr>
-        <tr><td>PostHog</td><td>Website (all pages)</td><td>Page views and product events (e.g. which download button was pressed), plus the IP and browser data any web request carries</td><td>Aggregate traffic and funnel analytics. Not used for advertising or cross-site tracking.</td></tr>
+        <tr><td>Cloudflare</td><td>Website</td><td>Server logs (IP address, browser type, referring page and the page requested)</td><td>Website hosting</td></tr>
         <tr><td>Stripe (including Link, the merchant of record for Signal purchases)</td><td>Website (Signal checkout and subscription billing)</td><td>Your email address, name and billing address (needed to calculate sales tax, VAT or GST), payment details (entered on Stripe's own checkout page &mdash; we never see or store card numbers), and your billing history. Your issued licence key and its expiry are stored against your Stripe customer record so we can re-send it to you.</td><td>Taking payment, calculating and remitting tax, sending receipts, managing subscriptions and renewals, and issuing refunds. As merchant of record, Stripe also handles this data under its own responsibility. See <a href="https://stripe.com/privacy">Stripe's Privacy Policy</a>.</td></tr>
         <tr><td>Resend</td><td>Website (sending your licence key: at purchase, at renewal until your App renews it automatically, and when you ask us to re-send it)</td><td>Your purchase email address and your licence key</td><td>Emailing your licence key to you, so that a closed browser tab never costs you the key you paid for. When you request a re-send we email the key rather than displaying it, because we cannot verify that whoever typed an address owns it.</td></tr>
         <tr><td>Shopify</td><td>Store</td><td>Purchase and shipping information</td><td>Merchandise sales</td></tr>
@@ -431,7 +430,7 @@ permalink: "/privacy.html"
       <li><strong>Withdraw consent</strong> at any time where processing is based on consent</li>
       <li><strong>Lodge a complaint</strong> with your local data protection supervisory authority</li>
     </ul>
-    <p><strong>Legal basis for processing:</strong> Where we process personal data (Website analytics, Signal subscriptions, Store transactions), our legal bases are:</p>
+    <p><strong>Legal basis for processing:</strong> Where we process personal data (Website server logs, Signal subscriptions, Store transactions), our legal bases are:</p>
     <ul>
       <li><strong>Contractual necessity</strong> -- to sell you a Signal licence, deliver the key to you, renew or cancel your subscription, and to fulfil merchandise orders</li>
       <li><strong>Legitimate interests</strong> -- to operate and improve the Website, provided these interests are not overridden by your rights</li>
@@ -455,7 +454,7 @@ permalink: "/privacy.html"
       </thead>
       <tbody>
         <tr><td>Identifiers (name, email, address)</td><td>Via Signal checkout (email address) and Store purchases (name, email, shipping address)</td><td>You (directly)</td><td>Delivering your licence key, subscription support, order fulfilment</td></tr>
-        <tr><td>Internet activity (browsing, search)</td><td>Aggregate analytics only (Website)</td><td>Automatic</td><td>Website improvement</td></tr>
+        <tr><td>Internet activity (browsing, search)</td><td>Server log records only (Website): the pages requested, referring page, IP address and browser type</td><td>Automatic</td><td>Hosting and securing the Website</td></tr>
         <tr><td>Commercial information (purchase history)</td><td>Via Signal subscriptions and Store purchases</td><td>You (directly)</td><td>Billing, renewals, refunds, order fulfilment, legal compliance</td></tr>
         <tr><td>Financial information (payment details)</td><td>Never collected or stored by us &mdash; entered directly on Stripe's or Shopify's checkout</td><td>You (directly, to the payment processor)</td><td>Taking payment</td></tr>
       </tbody>
@@ -540,7 +539,7 @@ permalink: "/privacy.html"
         <tr><td>Do we collect personal data?</td><td>No</td><td>Minimal (server logs)</td><td>Yes (for orders)</td></tr>
         <tr><td>Do we store data on our servers?</td><td>No</td><td>Cloudflare handles logs</td><td>Shopify handles data</td></tr>
         <tr><td>Do we sell data?</td><td>No</td><td>No</td><td>No</td></tr>
-        <tr><td>Do we use cookies?</td><td>N/A (desktop app)</td><td>Essential only</td><td>Shopify standard</td></tr>
+        <tr><td>Do we use cookies?</td><td>N/A (desktop app)</td><td>No</td><td>Shopify standard</td></tr>
         <tr><td>Do we track you?</td><td>No</td><td>No</td><td>No</td></tr>
         <tr><td>Can you delete your data?</td><td>Yes (it is on your device)</td><td>Contact us</td><td>Contact us</td></tr>
         <tr><td>Do we require an account?</td><td>No</td><td>No</td><td>For purchases (via Shopify)</td></tr>

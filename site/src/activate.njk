@@ -29,8 +29,9 @@ noAnalytics: true
   THE KEY TRAVELS IN THE FRAGMENT, NOT THE QUERY STRING.
   A fragment is never transmitted to the server, so the licence key stays out of
   Cloudflare's request logs and out of any Referer header sent to a third party.
-  `noAnalytics: true` above additionally keeps PostHog off this page, because an
-  analytics script can read `location.hash` even though the server cannot.
+  `noAnalytics: true` above additionally keeps any third-party analytics script off
+  this page, should one ever be added, because such a script can read
+  `location.hash` even though the server cannot.
 #}
 
 {% block head %}

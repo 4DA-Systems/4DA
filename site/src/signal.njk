@@ -393,7 +393,6 @@ permalink: "/signal.html"
 
     function setPlan(plan) {
       currentPlan = plan;
-      posthog.capture('signal_plan_toggled', { plan: plan });
       document.getElementById('toggle-monthly').className = plan === 'monthly' ? 'active' : '';
       document.getElementById('toggle-annual').className = plan === 'annual' ? 'active' : '';
       document.getElementById('toggle-lifetime').className = plan === 'lifetime' ? 'active' : '';
@@ -420,7 +419,6 @@ permalink: "/signal.html"
       btn.textContent = 'Redirecting to checkout...';
 
       try {
-        posthog.capture('signal_checkout_started', { plan: currentPlan });
         var resp = await fetch('/api/signal/checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

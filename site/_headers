@@ -6,7 +6,7 @@
 # (/signal/success URL). default-src 'none' + connect-src 'self' means that even
 # if a script were somehow injected it could not exfiltrate the key to any
 # external host, and no external script can load at all. These pages set
-# noAnalytics, so — unlike the rest of the site — they need no PostHog origins.
+# noAnalytics, so no analytics origin may ever be added to these two policies.
 # 'unsafe-inline' is required (the pages use inline <style>/<script>), but the
 # pages have no injection sink (textContent + encodeURIComponent only), so the
 # real value here is locking script/connect to same-origin. Google Fonts + the

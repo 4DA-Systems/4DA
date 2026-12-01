@@ -193,17 +193,11 @@ permalink: "/download/"
         var card = document.querySelector('.dl-card[data-os="' + os + '"]');
         if (card) { card.classList.add('recommended'); card.parentNode.insertBefore(card, card.parentNode.firstChild); }
       }
-      document.querySelectorAll('[data-dl]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-          if (typeof posthog !== 'undefined') posthog.capture('download_clicked', { asset: btn.getAttribute('data-dl'), source: 'download_page' });
-        });
-      });
       document.querySelectorAll('.copy-btn').forEach(function(btn) {
         btn.addEventListener('click', function() {
           if (!navigator.clipboard) return;
           navigator.clipboard.writeText(btn.getAttribute('data-copy') || '').then(function() {
             var orig = btn.textContent; btn.textContent = 'Copied'; btn.classList.add('copied');
-            if (typeof posthog !== 'undefined') posthog.capture('npx_copied', { source: 'download_page' });
             setTimeout(function() { btn.textContent = orig; btn.classList.remove('copied'); }, 1600);
           }).catch(function() {});
         });

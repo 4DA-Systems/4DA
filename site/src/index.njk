@@ -797,48 +797,6 @@ permalink: "/index.html"
       color: var(--text-muted);
     }
 
-    /* ---- STREETS Promo ---- */
-    .streets-promo {
-      padding: 80px 0;
-      background: linear-gradient(180deg, rgba(249, 115, 22, 0.04) 0%, transparent 100%);
-      border-top: 1px solid var(--border);
-      text-align: center;
-    }
-    .streets-promo h2 { margin-bottom: 16px; }
-    .streets-promo .subtitle { max-width: 560px; margin: 0 auto 40px; }
-    .streets-cols {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
-      text-align: left;
-      margin-bottom: 40px;
-    }
-    .streets-col {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 32px;
-    }
-    .streets-col h3 { font-size: 18px; margin-bottom: 8px; }
-    .streets-col p { font-size: 14px; color: var(--text-secondary); line-height: 1.7; }
-    .streets-engines {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 16px;
-    }
-    .streets-engines span {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      padding: 4px 10px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      color: var(--text-muted);
-    }
-    @media (max-width: 640px) {
-      .streets-cols { grid-template-columns: 1fr; }
-    }
-
     /* ---- Footer ---- */
     footer {
       padding: 48px 0;
@@ -1027,7 +985,6 @@ permalink: "/index.html"
         <a href="#how-it-works">How It Works</a>
         <a href="/docs/">Docs</a>
         <a href="#mcp-trust">MCP</a>
-        <a href="streets.html" style="color:var(--accent);">STREETS</a>
         <a href="#pricing" class="nav-cta">Download</a>
       </div>
       <button class="nav-hamburger" id="nav-hamburger" aria-label="Toggle menu">
@@ -1470,12 +1427,6 @@ npx <span class="string">@4da/mcp-server</span>
       <a href="/download/" class="btn btn-primary" id="final-download">Download 4DA -- Free</a>
       <div class="trust-line">No account &middot; No credit card &middot; No telemetry &middot; ~300 MB download</div>
 
-      <!-- STREETS compact callout -->
-      <div style="margin-top: 48px; padding: 24px 28px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); display: inline-block; text-align: center; max-width: 560px;">
-        <p style="font-size: 15px; color: var(--text-secondary); margin: 0 0 4px; line-height: 1.6;">4DA surfaces the signal. <strong style="color: var(--text);">STREETS</strong> teaches you to convert it into revenue. 7 modules, free on the open web &mdash; no download required.</p>
-        <a href="streets.html" style="font-family: 'JetBrains Mono', monospace; font-size: 13px;">Read the STREETS Playbook &rarr;</a>
-      </div>
-
       <div style="margin-top: 32px;">
         <p style="font-size: 13px; color: var(--text-muted);">Questions? <a href="/contact" style="color: var(--text-muted); text-decoration: underline;">support@4da.ai</a></p>
       </div>
@@ -1489,8 +1440,6 @@ npx <span class="string">@4da/mcp-server</span>
         <div class="footer-brand">4DA <span>-- 4 Dimensional Autonomy</span><br><span style="font-size:11px;color:var(--text-muted);font-weight:400;">"4DA" and the 4DA logo are trademarks of 4DA Systems Pty Ltd.</span></div>
         <div class="footer-links">
           <a href="#pricing">Pricing</a>
-          <a href="streets.html">STREETS</a>
-          <a href="merch.html">Merch</a>
           <a href="https://github.com/4DA-Systems/4DA" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="/docs/">Docs</a>
           <a href="/mcp/">MCP Server</a>
@@ -1500,6 +1449,8 @@ npx <span class="string">@4da/mcp-server</span>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
           <a href="/contact">Support</a>
+          <a href="/streets">STREETS</a>
+          <a href="/merch">Merch</a>
           <a href="https://x.com/runyourempire" target="_blank" rel="noopener noreferrer" aria-label="X / Twitter">X</a>
           <span style="color:var(--text-muted);font-size:12px;">FSL-1.1-Apache-2.0</span>
         </div>
@@ -1664,13 +1615,6 @@ npx <span class="string">@4da/mcp-server</span>
         if (heroBtn) heroBtn.textContent = 'Download for ' + platform;
         if (finalBtn) finalBtn.textContent = 'Download for ' + platform + ' -- Free';
       }
-
-      // Track download clicks
-      [heroBtn, finalBtn].forEach(function(btn) {
-        if (btn) btn.addEventListener('click', function() {
-          if (typeof posthog !== 'undefined') posthog.capture('download_clicked', { platform: platform, button: btn.id });
-        });
-      });
     })();
 
     // Copy-to-clipboard for command snippets
@@ -1683,7 +1627,6 @@ npx <span class="string">@4da/mcp-server</span>
             var orig = btn.textContent;
             btn.textContent = 'Copied';
             btn.classList.add('copied');
-            if (typeof posthog !== 'undefined') posthog.capture('npx_copied', { text: text });
             setTimeout(function() { btn.textContent = orig; btn.classList.remove('copied'); }, 1600);
           }).catch(function() {});
         });

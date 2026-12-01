@@ -23,8 +23,9 @@ export default function(eleventyConfig) {
   // _redirects + _headers must live in the OUTPUT dir to take effect on Pages.
   eleventyConfig.addPassthroughCopy({ "_redirects": "_redirects" });
   eleventyConfig.addPassthroughCopy({ "_headers": "_headers" });
-  // Stack Scan — self-contained static app (no analytics by design; must NOT go through
-  // base.njk, which injects PostHog — the page's promise is a clean Network tab)
+  // Stack Scan — self-contained static app (no analytics by design; it stays out of
+  // base.njk so nothing added there can reach it — the page's promise is a clean
+  // Network tab)
   eleventyConfig.addPassthroughCopy({ "scan": "scan" });
 
   return {
