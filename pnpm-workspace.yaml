@@ -15,7 +15,11 @@ packages: []
 # cannot wait is added to minimumReleaseAgeExclude in the same PR, with the
 # advisory id in a comment, and removed once it is 3 days old.
 minimumReleaseAge: 4320
-minimumReleaseAgeExclude: []
+# cross-spawn@7.1.2 (released 2026-11-29) fixes GHSA-ghv9-86vm-4v8m (critical,
+# published 2026-12-01), which fails the Validate audit of every frontend pull
+# request. Excepted by exact version; drop this line after 2026-12-02.
+minimumReleaseAgeExclude:
+  - cross-spawn@7.1.2
 
 # Fail when a package's publish trust drops between releases (trusted
 # publisher -> provenance only -> none), a common sign of a hijacked account.
