@@ -1819,6 +1819,8 @@
   "settings.ai.providerAnthropic": "Anthropic Claude",
   "settings.ai.providerOllama": "Ollama (로컬)",
   "settings.ai.providerOpenAI": "OpenAI",
+  "settings.ai.providerGemini": "Google Gemini",
+  "settings.ai.geminiFreeTierNotice": "Google 무료 등급에서는 Google이 보낸 내용을 자사 제품 개선에 사용할 수 있으며, 사람 검토자가 읽을 수 있습니다. 4DA는 선택한 모델에 항목 텍스트와 의존성 이름을 보냅니다. 이것이 중요하다면 유료 Gemini API 키(결제가 활성화된 Google Cloud 프로젝트)를 사용하세요.",
   "settings.ai.providerOpenAICompatible": "OpenAI 호환",
   "settings.ai.recheck": "다시 확인",
   "settings.ai.recommended": "추천",

@@ -1825,6 +1825,8 @@
   "settings.ai.providerAnthropic": "Anthropic Claude",
   "settings.ai.providerOllama": "Ollama (محلي)",
   "settings.ai.providerOpenAI": "OpenAI",
+  "settings.ai.providerGemini": "Google Gemini",
+  "settings.ai.geminiFreeTierNotice": "في الفئة المجانية من Google، قد تستخدم Google ما ترسله لتحسين منتجاتها، وقد يقرؤه مراجعون بشريون. يرسل 4DA نص العناصر وأسماء التبعيات إلى النموذج الذي تختاره. استخدم مفتاح Gemini API مدفوعًا (مشروع Google Cloud مع تفعيل الفوترة) إذا كان ذلك يهمك.",
   "settings.ai.providerOpenAICompatible": "متوافق مع OpenAI",
   "settings.ai.recheck": "إعادة الفحص",
   "settings.ai.recommended": "موصى به",

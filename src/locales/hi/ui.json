@@ -1876,6 +1876,8 @@
   "settings.ai.providerAnthropic": "Anthropic Claude",
   "settings.ai.providerOllama": "Ollama (स्थानीय)",
   "settings.ai.providerOpenAI": "OpenAI",
+  "settings.ai.providerGemini": "Google Gemini",
+  "settings.ai.geminiFreeTierNotice": "Google के मुफ़्त टियर पर, Google आपके भेजे गए डेटा का उपयोग अपने उत्पादों को बेहतर बनाने के लिए कर सकता है, और मानव समीक्षक उसे पढ़ सकते हैं। 4DA आपके चुने हुए मॉडल को आइटम का टेक्स्ट और डिपेंडेंसी के नाम भेजता है। अगर यह आपके लिए मायने रखता है, तो सशुल्क Gemini API कुंजी (बिलिंग चालू किया हुआ Google Cloud प्रोजेक्ट) का उपयोग करें।",
   "settings.ai.providerOpenAICompatible": "OpenAI-संगत",
   "settings.ai.recheck": "पुनः जाँचें",
   "settings.ai.recommended": "अनुशंसित",

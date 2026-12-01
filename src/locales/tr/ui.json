@@ -1851,6 +1851,8 @@
   "settings.ai.providerAnthropic": "Anthropic Claude",
   "settings.ai.providerOllama": "Ollama (Yerel)",
   "settings.ai.providerOpenAI": "OpenAI",
+  "settings.ai.providerGemini": "Google Gemini",
+  "settings.ai.geminiFreeTierNotice": "Google'ın ücretsiz katmanında Google, gönderdiklerinizi ürünlerini geliştirmek için kullanabilir ve bunları insan değerlendiriciler okuyabilir. 4DA, seçtiğiniz modele öğe metinlerini ve bağımlılık adlarını gönderir. Bu sizin için önemliyse ücretli bir Gemini API anahtarı (faturalandırması açık bir Google Cloud projesi) kullanın.",
   "settings.ai.providerOpenAICompatible": "OpenAI Uyumlu",
   "settings.ai.privacyNote": "API anahtarınız doğrudan sağlayıcıya bağlanır. 4DA anahtarınızı asla saklamaz veya uzaktan vekil olarak kullanmaz.",
   "settings.ai.recheck": "Yeniden kontrol et",

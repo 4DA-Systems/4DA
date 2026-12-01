@@ -170,6 +170,8 @@
   "settings.ai.providerAnthropic": "Anthropic Claude",
   "settings.ai.providerOpenAI": "OpenAI",
   "settings.ai.providerOllama": "Ollama（本地）",
+  "settings.ai.providerGemini": "Google Gemini",
+  "settings.ai.geminiFreeTierNotice": "在 Google 的免费层级中，Google 可能会使用你发送的内容来改进其产品，且人工审核员可能会阅读这些内容。4DA 会将条目文本和依赖项名称发送给你选择的模型。如果你在意这一点，请使用付费的 Gemini API 密钥（已启用结算的 Google Cloud 项目）。",
   "settings.ai.providerOpenAICompatible": "OpenAI 兼容",
   "settings.ai.popularEndpoints": "热门端点",
   "settings.ai.modelName": "模型名称",
