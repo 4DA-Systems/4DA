@@ -509,7 +509,10 @@ jobs:
     # See the `!cancelled()` note on the frontend job.
     if: ${{ !cancelled() && (needs.changes.outputs.contract == 'true' || needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' || github.event_name == 'schedule') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The check records the SQL of the server's whole test suite, which grew from about
+    # 4 minutes to about 14.7 with server 6.6.0 (2026-11-29). At a 15-minute limit the
+    # job was cancelled with its work done, and the merge queue ejected every PR.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
