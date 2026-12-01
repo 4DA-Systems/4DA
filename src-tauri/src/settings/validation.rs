@@ -309,6 +309,9 @@ async fn test_openai_compatible_key(
                 (true, None, vec![])
             } else if status.as_u16() == 401 || status.as_u16() == 403 {
                 (false, Some("Invalid API key".to_string()), vec![])
+            } else if body_rejects_key(&resp.text().await.unwrap_or_default()) {
+                // Gemini answers a bad key with 400 INVALID_ARGUMENT, not 401.
+                (false, Some("Invalid API key".to_string()), vec![])
             } else {
                 // Non-auth errors (model not found, rate limit, etc.) — key is probably valid
                 warn!(
@@ -333,9 +336,41 @@ async fn test_openai_compatible_key(
     }
 }
 
+/// Whether a non-2xx error body says the key itself was refused. Google's
+/// OpenAI-compatible endpoint returns HTTP 400 with "Please pass a valid API key"
+/// (or `API_KEY_INVALID` / "API key expired") instead of 401, so the status code
+/// alone would report a wrong Gemini key as valid.
+fn body_rejects_key(body: &str) -> bool {
+    let b = body.to_ascii_lowercase();
+    b.contains("valid api key") || b.contains("api_key_invalid") || b.contains("api key expired")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gemini_bad_key_body_is_rejected() {
+        // Body captured from generativelanguage.googleapis.com/v1beta/openai with a bogus key.
+        let body = r#"[{"error":{"code":400,"message":"Please pass a valid API key","status":"INVALID_ARGUMENT"}}]"#;
+        assert!(body_rejects_key(body));
+        assert!(body_rejects_key(
+            "API key not valid. Please pass a valid API key."
+        ));
+        assert!(body_rejects_key(r#"{"reason":"API_KEY_INVALID"}"#));
+        assert!(body_rejects_key(
+            "API key expired. Please renew the API key."
+        ));
+    }
+
+    #[test]
+    fn model_errors_do_not_reject_the_key() {
+        assert!(!body_rejects_key(
+            r#"{"error":{"message":"models/test is not found"}}"#
+        ));
+        assert!(!body_rejects_key("Rate limit exceeded"));
+        assert!(!body_rejects_key(""));
+    }
 
     #[test]
     fn test_anthropic_format_valid() {

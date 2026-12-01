@@ -6,10 +6,11 @@ import { cmd } from '../../lib/commands';
 import { CalibrationSettingsRow } from '../calibration/CalibrationSettingsRow';
 import { APIKeyInput } from './APIKeyInput';
 import { BriefNarrationStatus } from './BriefNarrationStatus';
+import { GeminiFreeTierNotice } from './GeminiFreeTierNotice';
 import { ModelEvalSection } from './ModelEvalSection';
 import { ReRankingSection } from './ReRankingSection';
 import { UsageStatsSection } from './UsageStatsSection';
-import { popularEndpoints, getProviderModels, ollamaSynthesisModels, ollamaOtherModels, IDLE_VALIDATION } from './ai-provider-constants';
+import { popularEndpoints, getProviderModels, ollamaSynthesisModels, ollamaOtherModels, IDLE_VALIDATION, GEMINI_BASE_URL, isGeminiEndpoint } from './ai-provider-constants';
 import type { SettingsForm, AIProviderSectionProps } from './ai-provider-types';
 import type { EnvDetection, KeyValidation } from './ai-provider-constants';
 
@@ -31,6 +32,7 @@ export function AIProviderSection({
   const [importing, setImporting] = useState(false);
   const [validation, setValidation] = useState<KeyValidation>(IDLE_VALIDATION);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const gemini = settingsForm.provider === 'openai-compatible' && isGeminiEndpoint(settingsForm.baseUrl);
 
   useEffect(() => {
     cmd('detect_environment').then(setEnvDetection).catch(() => {});
@@ -131,9 +133,11 @@ export function AIProviderSection({
             <label htmlFor="ai-provider-select" className="text-xs text-text-muted block mb-1.5">{t('settings.ai.provider')}</label>
             <select
               id="ai-provider-select"
-              value={settingsForm.provider}
+              value={gemini ? 'gemini' : settingsForm.provider}
               onChange={(e) => {
-                const newProvider = e.target.value;
+                // "Gemini" is a preset: the openai-compatible provider with Google's base URL.
+                const pickedGemini = e.target.value === 'gemini';
+                const newProvider = pickedGemini ? 'openai-compatible' : e.target.value;
                 const registryModels = getProviderModels(newProvider, modelRegistry);
                 const defaultModel = newProvider === 'openai-compatible' || newProvider === 'none'
                   ? ''
@@ -147,9 +151,7 @@ export function AIProviderSection({
                   apiKey: '',
                   baseUrl: newProvider === 'ollama'
                     ? 'http://localhost:11434'
-                    : newProvider === 'openai-compatible'
-                      ? ''
-                      : '',
+                    : pickedGemini ? GEMINI_BASE_URL : '',
                 }));
                 setValidation(IDLE_VALIDATION);
               }}
@@ -157,6 +159,7 @@ export function AIProviderSection({
             >
               <option value="anthropic">{t('settings.ai.providerAnthropic')} ({t('settings.ai.recommended')})</option>
               <option value="openai">{t('settings.ai.providerOpenAI')}</option>
+              <option value="gemini">{t('settings.ai.providerGemini')}</option>
               <option value="openai-compatible">{t('settings.ai.providerOpenAICompatible')}</option>
               <option value="ollama">{t('settings.ai.providerOllama')}</option>
               {/* Last: the recommended provider stays first; "none" is a real, selectable choice. */}
@@ -316,6 +319,7 @@ export function AIProviderSection({
                   ))}
                 </div>
               </div>
+              {gemini && <GeminiFreeTierNotice />}
             </div>
           )}
 

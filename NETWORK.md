@@ -249,7 +249,7 @@ embeddings) — with no key configured, zero LLM network calls leave the machine
 |---|---|---|
 | Anthropic | `api.anthropic.com` | `POST /v1/messages` |
 | OpenAI | `api.openai.com` | `POST /v1/chat/completions`, `POST /v1/embeddings` |
-| OpenAI-compatible (your `base_url`) | e.g. `api.groq.com`, `api.mistral.ai`, plus front-end-offered OpenRouter / Together / DeepSeek | `POST {base_url}/chat/completions` |
+| OpenAI-compatible (your `base_url`) | e.g. `api.groq.com`, `api.mistral.ai`, plus front-end-offered Google Gemini (`generativelanguage.googleapis.com/v1beta/openai`) / OpenRouter / Together / DeepSeek | `POST {base_url}/chat/completions` |
 | Ollama (local) | `localhost:11434` (configurable) | `POST /api/chat`, `/api/embed`, `/api/embeddings`, `GET /api/version`, `/api/tags`, `POST /api/pull` |
 
 - **What is sent:** the system prompt (scoring rubric) plus item **titles and content snippets**.
@@ -283,7 +283,9 @@ embeddings) — with no key configured, zero LLM network calls leave the machine
   per-request retention control — zero-data-retention is an account-level agreement you make with
   Anthropic. **OpenAI-compatible** providers (Groq, Mistral, OpenRouter, …) are governed by each
   provider's own data policy; `store` is OpenAI-specific and is deliberately *not* sent to them
-  (they may reject unknown fields, and it would have no effect). In every case your data goes only to
+  (they may reject unknown fields, and it would have no effect). **Google Gemini** on its free (unpaid) tier may
+  use what you send to improve Google's products, with human review; a billed Gemini API key does
+  not (Gemini API Additional Terms, "Unpaid Services"). Settings shows this while Gemini is selected. In every case your data goes only to
   the provider you chose — never to 4DA.
 - **Fallback:** on a cloud failure (network, not rate-limit) 4DA falls back to local Ollama.
 - **Disable:** remove the API key / select Ollama as the provider.

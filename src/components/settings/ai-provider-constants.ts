@@ -20,8 +20,27 @@ const curatedModels: Record<string, string[]> = {
 export const ollamaSynthesisModels = ['qwen3:14b', 'gemma3:12b', 'qwen3:8b'];
 export const ollamaOtherModels = ['gemma4:26b', 'gemma4:12b', 'gemma3:4b', 'deepseek-r1', 'llama3.2', 'phi4'];
 
+// Google Gemini through its OpenAI-compatible endpoint
+// (https://aistudio.google.com/docs/openai). Gemini is a preset of the
+// openai-compatible provider, not a provider of its own: same request path,
+// same key storage. The model is left for the user to type, as for every
+// openai-compatible endpoint.
+export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+const GEMINI_HOST = 'generativelanguage.googleapis.com';
+
+/** Is this openai-compatible base URL Google's Gemini API? Matched on the host. */
+export function isGeminiEndpoint(baseUrl: string | null | undefined): boolean {
+  if (!baseUrl?.trim()) return false;
+  try {
+    return new URL(baseUrl.trim()).hostname.toLowerCase().replace(/\.$/, '') === GEMINI_HOST;
+  } catch {
+    return false;
+  }
+}
+
 // Popular OpenAI-compatible endpoints
 export const popularEndpoints: { name: string; url: string }[] = [
+  { name: 'Gemini', url: GEMINI_BASE_URL },
   { name: 'Groq', url: 'https://api.groq.com/openai/v1' },
   { name: 'Together', url: 'https://api.together.xyz/v1' },
   { name: 'DeepSeek', url: 'https://api.deepseek.com/v1' },

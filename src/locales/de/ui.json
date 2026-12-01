@@ -170,6 +170,8 @@
   "settings.ai.providerAnthropic": "Anthropic Claude",
   "settings.ai.providerOpenAI": "OpenAI",
   "settings.ai.providerOllama": "Ollama (Lokal)",
+  "settings.ai.providerGemini": "Google Gemini",
+  "settings.ai.geminiFreeTierNotice": "Im kostenlosen Kontingent von Google darf Google deine Eingaben zur Verbesserung seiner Produkte verwenden, und menschliche Prüfer können sie lesen. 4DA sendet Eintragstexte und Namen von Abhängigkeiten an das Modell, das du wählst. Nutze einen kostenpflichtigen Gemini-API-Schlüssel (ein Google-Cloud-Projekt mit aktivierter Abrechnung), wenn dir das wichtig ist.",
   "settings.ai.providerOpenAICompatible": "OpenAI-kompatibel",
   "settings.ai.popularEndpoints": "Beliebte Endpunkte",
   "settings.ai.modelName": "Modellname",

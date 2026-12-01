@@ -1888,6 +1888,8 @@
   "settings.ai.providerAnthropic": "Anthropic Claude",
   "settings.ai.providerOllama": "Ollama (Local)",
   "settings.ai.providerOpenAI": "OpenAI",
+  "settings.ai.providerGemini": "Google Gemini",
+  "settings.ai.geminiFreeTierNotice": "No nível gratuito do Google, o Google pode usar o que você envia para melhorar os produtos dele, e revisores humanos podem ler. O 4DA envia o texto dos itens e os nomes das dependências para o modelo que você escolher. Use uma chave de API do Gemini paga (um projeto do Google Cloud com faturamento ativado) se isso for importante para você.",
   "settings.ai.providerOpenAICompatible": "Compatível com OpenAI",
   "settings.ai.privacyNote": "Sua chave de API se conecta diretamente ao provedor. O 4DA nunca armazena ou intermedia sua chave remotamente.",
   "settings.ai.recheck": "Verificar novamente",
