@@ -15,7 +15,11 @@ packages: []
 # cannot wait is added to minimumReleaseAgeExclude in the same PR, with the
 # advisory id in a comment, and removed once it is 3 days old.
 minimumReleaseAge: 4320
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude:
+  # GHSA-ghv9-86vm-4v8m (critical: command injection on Windows when spawning
+  # batch files; every 7.0.x is affected). 7.1.2 was published 2026-11-29 and
+  # fixes a batch-file regression in 7.1.0. Remove this entry after 2026-12-02.
+  - "cross-spawn@7.1.2"
 
 # Fail when a package's publish trust drops between releases (trusted
 # publisher -> provenance only -> none), a common sign of a hijacked account.

@@ -19,6 +19,16 @@ vi.mock('../../assets/sun-logo.webp', () => ({
   default: 'mock-sun-logo.webp',
 }));
 
+// The start-up clock is performance.now(), the age of the page. In a test worker that is the age
+// of the worker, so once a slow full-suite run passed 6 seconds the splash also rendered its
+// slow-start notice, which carries its own role "status", and getByRole('status') failed as
+// ambiguous. Pin the clock at 0 so these tests see a fresh start whatever the worker's age.
+vi.mock('../../boot/boot-clock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../boot/boot-clock')>()),
+  bootElapsedSeconds: () => 0,
+  useBootElapsedSeconds: () => 0,
+}));
+
 // Mock error messages
 vi.mock('../../utils/error-messages', () => ({
   translateError: (e: unknown) => String(e),
@@ -34,8 +44,8 @@ import { invoke } from '@tauri-apps/api/core';
 const mockInvoke = vi.mocked(invoke);
 
 // Every query is bound to the test's own render (`within(container)`), never to the whole document:
-// in the merge queue a second element with the role "status" was in the document while one of
-// these tests ran, and `screen.getByRole('status')` failed as ambiguous (2026-11-25, run 45535409914).
+// The second "status" element seen in the merge queue on 2026-11-25 (run 45535409914) was the splash's
+// own slow-start notice, inside that render; the boot-clock mock above is what removes it.
 describe('SplashScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
