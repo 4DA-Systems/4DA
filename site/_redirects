@@ -13,3 +13,10 @@
 #
 # Unknown paths now fall through to /404.html (src/404.njk), which Pages serves
 # automatically with a real 404 status.
+
+# /pricing had no page and returned 404. Pricing is presented on the Signal page
+# (src/signal.njk, #pricing), which is the single source of truth for prices and
+# for what the paid tier contains, so /pricing points there rather than
+# duplicating it. Both spellings are listed so the trailing-slash form matches.
+/pricing   /signal#pricing   301
+/pricing/  /signal#pricing   301
