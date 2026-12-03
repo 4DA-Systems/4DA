@@ -15,9 +15,9 @@ build edges, all target platforms). npm packages are the production
 dependency closure reported by `pnpm licenses list --prod`. Dev-only
 dependencies are omitted because they are not distributed.
 
-Totals: 821 Rust crates, 41 npm packages.
+Totals: 819 Rust crates, 41 npm packages.
 
-Rust Crates (821)
+Rust Crates (819)
 -----------------
 
 adler2 2.0.1 - 0BSD OR MIT OR Apache-2.0 - https://github.com/oyvindln/adler2
@@ -34,7 +34,7 @@ alloc-stdlib 0.3.0 - BSD-3-Clause - https://github.com/dropbox/rust-alloc-no-std
 allocator-api2 0.2.21 - MIT OR Apache-2.0 - https://github.com/zakarumych/allocator-api2
 ammonia 4.2.5 - MIT OR Apache-2.0 - https://github.com/rust-ammonia/ammonia
 android_system_properties 0.1.6 - MIT OR Apache-2.0 - https://github.com/nical/android_system_properties
-anyhow 1.0.104 - MIT OR Apache-2.0 - https://github.com/dtolnay/anyhow
+anyhow 1.0.105 - MIT OR Apache-2.0 - https://github.com/dtolnay/anyhow
 arbitrary 1.4.2 - MIT OR Apache-2.0 - https://github.com/rust-fuzz/arbitrary/
 arg_enum_proc_macro 0.3.4 - MIT - https://github.com/lu-zero/arg_enum_proc_macro
 arrayvec 0.7.8 - MIT OR Apache-2.0 - https://github.com/bluss/arrayvec
@@ -207,7 +207,7 @@ exr 1.74.2 - BSD-3-Clause - https://github.com/johannesvollmer/exrs
 fallible-iterator 0.3.0 - MIT/Apache-2.0 - https://github.com/sfackler/rust-fallible-iterator
 fallible-streaming-iterator 0.1.9 - MIT/Apache-2.0 - https://github.com/sfackler/fallible-streaming-iterator
 fast-float2 0.2.4 - MIT OR Apache-2.0 - https://github.com/Alexhuszagh/fast-float-rust
-fastembed 7.7.1 - Apache-2.0 - https://github.com/Anush008/fastembed-rs
+fastembed 7.8.0 - Apache-2.0 - https://github.com/Anush008/fastembed-rs
 fastrand 2.5.0 - Apache-2.0 OR MIT - https://github.com/smol-rs/fastrand
 fax 0.2.7 - MIT - https://github.com/pdf-rs/fax
 fdeflate 0.3.7 - MIT OR Apache-2.0 - https://github.com/image-rs/fdeflate
@@ -427,8 +427,6 @@ objc2-ui-kit 0.3.2 - Zlib OR Apache-2.0 OR MIT - https://github.com/madsmtm/objc
 objc2-user-notifications 0.3.2 - Zlib OR Apache-2.0 OR MIT - https://github.com/madsmtm/objc2
 objc2-web-kit 0.3.2 - Zlib OR Apache-2.0 OR MIT - https://github.com/madsmtm/objc2
 once_cell 1.21.4 - MIT OR Apache-2.0 - https://github.com/matklad/once_cell
-onig 6.5.3 - MIT - https://github.com/iwillspeak/rust-onig
-onig_sys 69.9.3 - MIT - https://github.com/rust-onig/rust-onig
 open 5.4.4 - MIT - https://github.com/Byron/open-rs
 openssl-probe 0.2.1 - MIT OR Apache-2.0 - https://github.com/rustls/openssl-probe
 option-ext 0.2.0 - MPL-2.0 - https://github.com/soc/option-ext.git
@@ -576,7 +574,7 @@ servo_arc 0.4.3 - MIT OR Apache-2.0 - https://github.com/servo/stylo
 servo_arc 0.5.0 - MIT OR Apache-2.0 - https://github.com/servo/stylo
 sha1 0.11.0 - MIT OR Apache-2.0 - https://github.com/RustCrypto/hashes
 sha2 0.10.9 - MIT OR Apache-2.0 - https://github.com/RustCrypto/hashes
-sha2 0.11.1 - MIT OR Apache-2.0 - https://github.com/RustCrypto/hashes
+sha2 0.11.2 - MIT OR Apache-2.0 - https://github.com/RustCrypto/hashes
 sharded-slab 0.1.7 - MIT - https://github.com/hawkw/sharded-slab
 shlex 1.3.0 - MIT OR Apache-2.0 - https://github.com/comex/rust-shlex
 signal-hook-registry 1.4.8 - MIT OR Apache-2.0 - https://github.com/vorner/signal-hook
@@ -831,7 +829,7 @@ zerotrie 0.2.5 - Unicode-3.0 - https://github.com/unicode-org/icu4x
 zerovec 0.11.8 - Unicode-3.0 - https://github.com/unicode-org/icu4x
 zerovec-derive 0.11.6 - Unicode-3.0 - https://github.com/unicode-org/icu4x
 zip 8.6.0 - MIT - https://github.com/zip-rs/zip2
-zip 9.8.1 - MIT - https://github.com/zip-rs/zip2
+zip 9.8.2 - MIT - https://github.com/zip-rs/zip2
 zlib-rs 0.6.8 - Zlib - https://github.com/trifectatechfoundation/zlib-rs
 zmij 1.0.23 - MIT - https://github.com/dtolnay/zmij
 zopfli 0.8.3 - Apache-2.0 - https://github.com/zopfli-rs/zopfli
