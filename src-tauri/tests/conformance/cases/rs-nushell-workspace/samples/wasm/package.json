@@ -1,5 +1,5 @@
 {
   "dependencies": {
-    "wasm-pack": "^0.10.0"
+    "wasm-pack": "^0.15.1"
   }
 }
