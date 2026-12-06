@@ -146,7 +146,7 @@ permalink: "/mcp/"
     <section class="mcp-section mcp-privacy">
       <div class="section-label">Privacy</div>
       <h2>The actual answer, not the reassuring one</h2>
-      <p>Standalone mode sends exactly one category of data anywhere: <strong>package names and versions</strong> &mdash; the public contents of your manifest &mdash; to OSV.dev and public registries. Your code, your paths, your prompts: never. The desktop app&rsquo;s intelligence stays on your machine entirely. The server is <a href="https://github.com/4DA-Systems/4da-mcp-server">Apache-2.0 and small; read it</a>.</p>
+      <p>Standalone mode sends <strong>public package names and versions</strong> &mdash; the public contents of your manifest &mdash; to OSV.dev and the public registries; a private package&rsquo;s name is never sent. Since 6.7.0, <code>upgrade_impact</code> also reads the changelog and release notes of the public GitHub repository the package&rsquo;s registry names, without credentials (<code>FOURDA_GITHUB_CHANGELOG=false</code> turns that off), and <code>ecosystem_pulse</code> sends your stack&rsquo;s technology names to Hacker News search. Your code, your paths, your prompts: never. The desktop app&rsquo;s intelligence stays on your machine entirely. The server is <a href="https://github.com/4DA-Systems/4da-mcp-server">Apache-2.0 and small; read it</a>.</p>
     </section>
 
     <div class="mcp-try">
