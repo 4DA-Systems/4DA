@@ -9,9 +9,28 @@ use crate::error::RelayError;
 
 /// Read the JWT secret from the environment.
 /// Returns an error instead of panicking so callers can produce proper HTTP responses.
+/// An empty secret is refused: HS256 with an empty key would let anyone mint tokens.
 fn jwt_secret() -> Result<String, RelayError> {
-    std::env::var("JWT_SECRET")
-        .map_err(|_| RelayError::Internal("JWT_SECRET environment variable not set".to_string()))
+    let secret = std::env::var("JWT_SECRET")
+        .map_err(|_| RelayError::Internal("JWT_SECRET environment variable not set".to_string()))?;
+    if secret.is_empty() {
+        return Err(RelayError::Internal(
+            "JWT_SECRET environment variable is empty".to_string(),
+        ));
+    }
+    Ok(secret)
+}
+
+// jsonwebtoken 12 builds HMAC keys fallibly (it refuses an empty key). `jwt_secret` already
+// refuses one, so a failure here is a server fault, never a client's bad token: Internal, not Auth.
+fn decoding_key(secret: &str) -> Result<DecodingKey, RelayError> {
+    DecodingKey::from_secret(secret.as_bytes())
+        .map_err(|e| RelayError::Internal(format!("JWT decoding key: {e}")))
+}
+
+fn encoding_key(secret: &str) -> Result<EncodingKey, RelayError> {
+    EncodingKey::from_secret(secret.as_bytes())
+        .map_err(|e| RelayError::Internal(format!("JWT encoding key: {e}")))
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -44,12 +63,9 @@ where
 
         let jwt_secret = jwt_secret()?;
 
-        let token_data = decode::<TeamClaims>(
-            token,
-            &DecodingKey::from_secret(jwt_secret.as_bytes()),
-            &Validation::default(),
-        )
-        .map_err(|e| RelayError::Auth(format!("Invalid token: {e}")))?;
+        let token_data =
+            decode::<TeamClaims>(token, &decoding_key(&jwt_secret)?, &Validation::default())
+                .map_err(|e| RelayError::Auth(format!("Invalid token: {e}")))?;
 
         Ok(AuthTeam(token_data.claims))
     }
@@ -92,11 +108,26 @@ pub fn issue_token(team_id: &str, client_id: &str, role: &str) -> Result<String,
         exp: (chrono::Utc::now() + chrono::Duration::days(30)).timestamp() as usize,
     };
 
-    let token = encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(jwt_secret.as_bytes()),
-    )?;
+    let token = encode(&Header::default(), &claims, &encoding_key(&jwt_secret)?)?;
 
     Ok(token)
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::*;
+
+    // jsonwebtoken 12 refuses an empty HMAC key; the relay reports that as its own fault (500),
+    // never as the client's bad token (401).
+    #[test]
+    fn empty_hmac_key_is_an_internal_error() {
+        assert!(matches!(decoding_key(""), Err(RelayError::Internal(_))));
+        assert!(matches!(encoding_key(""), Err(RelayError::Internal(_))));
+    }
+
+    #[test]
+    fn non_empty_hmac_key_builds() {
+        assert!(decoding_key("test-only-secret").is_ok());
+        assert!(encoding_key("test-only-secret").is_ok());
+    }
 }

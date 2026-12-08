@@ -48,8 +48,9 @@ async fn main() {
         .init();
 
     // Validate required environment variables before starting
-    if std::env::var("JWT_SECRET").is_err() {
-        eprintln!("FATAL: JWT_SECRET environment variable must be set");
+    let jwt_secret_set = std::env::var("JWT_SECRET").is_ok_and(|s| !s.is_empty());
+    if !jwt_secret_set {
+        eprintln!("FATAL: JWT_SECRET environment variable must be set and non-empty");
         std::process::exit(1);
     }
 
