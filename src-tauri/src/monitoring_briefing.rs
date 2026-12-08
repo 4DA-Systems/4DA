@@ -268,6 +268,11 @@ pub struct BriefingItem {
     /// Why this item was triaged into its section (human-readable reason)
     #[serde(default)]
     pub triage_reason: Option<String>,
+    /// For a registry advisory (osv / cve / ghsa): the version matcher's
+    /// verdict against every installed copy (`briefing_exposure`). `None` for
+    /// every other item, and for an advisory whose title names no id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exposure: Option<crate::briefing_exposure::ItemExposure>,
 }
 
 pub(crate) fn matched_deps_from_signal_triggers(triggers: Option<&[String]>) -> Vec<String> {
@@ -573,7 +578,7 @@ fn merge_alert_packages(keep: &mut BriefingPreemptionAlert, dup: &BriefingPreemp
 
 /// Scan `text` for GHSA-xxxx-xxxx-xxxx and CVE-YYYY-NNNNN patterns,
 /// appending unique matches to `out`.
-fn extract_ids_from_text(text: &str, out: &mut Vec<String>) {
+pub(crate) fn extract_ids_from_text(text: &str, out: &mut Vec<String>) {
     // GHSA pattern: "GHSA-" followed by three groups of 4 alphanumeric chars separated by hyphens
     let mut start = 0;
     while let Some(pos) = text[start..].find("GHSA-") {
@@ -1152,6 +1157,12 @@ pub(crate) fn build_enriched_briefing(
             .collect()
     };
 
+    // Each registry advisory carries the version matcher's verdict against
+    // every installed copy, so neither the window nor the synthesis has to
+    // guess exposure from a title (live 2026-12-08, see `briefing_exposure`).
+    let mut items = items;
+    crate::briefing_exposure::annotate_security_items(&mut items);
+
     let total_relevant = items.len();
 
     // escalating_chains and preemption_alerts already loaded before quality gate
@@ -1225,8 +1236,11 @@ pub(crate) fn build_enriched_briefing(
 const BRIEF_ITEM_MAX_AGE_DAYS: i64 = 30;
 
 /// Drop items whose source row was PUBLISHED more than
-/// [`BRIEF_ITEM_MAX_AGE_DAYS`] ago. Items without an id or a publish date
-/// stay (an unknown age is not stale), and a failed lookup keeps everything.
+/// [`BRIEF_ITEM_MAX_AGE_DAYS`] ago. A row the source gave no publish date
+/// is aged from when 4DA first stored it: cve rows carry none, and before
+/// this the 14-day novelty window brought a Vite advisory first stored
+/// 2026-10-21 back as overnight news four times (10-22, 11-07, 11-23,
+/// 12-08). Items without an id stay, and a failed lookup keeps everything.
 fn drop_stale_items(items: Vec<BriefingItem>) -> Vec<BriefingItem> {
     let ids: Vec<i64> = items.iter().filter_map(|i| i.item_id).collect();
     if ids.is_empty() {
@@ -1238,8 +1252,7 @@ fn drop_stale_items(items: Vec<BriefingItem>) -> Vec<BriefingItem> {
     let placeholders = vec!["?"; ids.len()].join(",");
     let sql = format!(
         "SELECT id FROM source_items WHERE id IN ({placeholders})
-           AND published_at IS NOT NULL
-           AND published_at < datetime('now', '-{BRIEF_ITEM_MAX_AGE_DAYS} days')"
+           AND COALESCE(published_at, created_at) < datetime('now', '-{BRIEF_ITEM_MAX_AGE_DAYS} days')"
     );
     let stale: std::collections::HashSet<i64> = conn
         .prepare(&sql)
@@ -1816,6 +1829,7 @@ pub fn check_morning_briefing(state: &MonitoringState) -> Option<BriefingNotific
                     alt_sources: vec![],
                     section: None,
                     triage_reason: None,
+                    exposure: None,
                 })
                 .collect()
         } else {
@@ -1855,6 +1869,7 @@ pub fn check_morning_briefing(state: &MonitoringState) -> Option<BriefingNotific
                                 alt_sources: vec![],
                                 section: None,
                                 triage_reason: None,
+                                exposure: None,
                             }
                         })
                         .collect()
@@ -2546,6 +2561,14 @@ fn detect_escalating_chains() -> Vec<ChainSummary> {
         Ok(chains) => {
             chains
                 .into_iter()
+                // Only a chain grounded in an installed dependency belongs in
+                // the brief. Live 2026-12-08 the brief showed a red PEAK
+                // "javascript" chain of five unrelated CVEs (React Router,
+                // websocket-driver, node-tar, DOMPurify) and a "react" chain
+                // of five React Router CVEs, each saying "not confirmed against
+                // your tracked dependencies": a chain the system cannot tie to
+                // the user's stack informs no action (doctrine rule 3).
+                .filter(|chain| chain.verified_dep.is_some())
                 .filter_map(|chain| {
                     let prediction = crate::signal_chains::predict_chain_lifecycle(&chain);
                     let phase_str = match prediction.phase {
@@ -2756,6 +2779,62 @@ pub(crate) async fn synthesize_morning_briefing(
     Ok(last.expect("loop runs at least once"))
 }
 
+/// The signal list of the synthesis prompt, one numbered entry per item:
+/// priority tag, title, body (only when `send_body`), source, the
+/// dependencies it touches, its age and, for a registry advisory, the
+/// matcher's EXPOSURE line. The exposure line is local fact (package,
+/// version, project label) and goes whatever the body policy, as the
+/// prompt's security-alerts block already does.
+pub(crate) fn synthesis_item_lines(
+    items: &[BriefingItem],
+    send_body: bool,
+    ages: &std::collections::HashMap<i64, crate::briefing_exposure::ItemAge>,
+) -> String {
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, item)| {
+            let tag = item
+                .signal_priority
+                .as_deref()
+                .map(|p| format!("[{}] ", p.to_uppercase()))
+                .unwrap_or_default();
+            let desc = if send_body {
+                item.description.as_deref().unwrap_or("")
+            } else {
+                ""
+            };
+            let deps = if item.matched_deps.is_empty() {
+                String::new()
+            } else {
+                format!(", touches: {}", item.matched_deps.join(", "))
+            };
+            let age = item
+                .item_id
+                .and_then(|id| ages.get(&id))
+                .map(|a| format!(", {}", a.phrase()))
+                .unwrap_or_default();
+            let exposure = item
+                .exposure
+                .as_ref()
+                .map(|e| format!("\n   EXPOSURE: {}", e.line))
+                .unwrap_or_default();
+            format!(
+                "{}. {}{} -- {} (via {}{}{}){}",
+                i + 1,
+                tag,
+                item.title,
+                desc,
+                item.source_type,
+                deps,
+                age,
+                exposure
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// One synthesis attempt (LLM call + groundedness + factual gates). Wrapped by
 /// `synthesize_morning_briefing`, which retries this on a quality rejection.
 async fn synthesize_morning_briefing_once(
@@ -2855,38 +2934,16 @@ async fn synthesize_morning_briefing_once(
     // (advisory text or derived action text) go in only if every provider in the
     // chain may receive item bodies (titles_only, see `llm_egress`).
     let send_body = providers.iter().all(crate::llm_egress::body_allowed);
-    let items_text = briefing
-        .items
-        .iter()
-        .enumerate()
-        .map(|(i, item)| {
-            let tag = item
-                .signal_priority
-                .as_deref()
-                .map(|p| format!("[{}] ", p.to_uppercase()))
-                .unwrap_or_default();
-            let desc = if send_body {
-                item.description.as_deref().unwrap_or("")
-            } else {
-                ""
-            };
-            let deps = if item.matched_deps.is_empty() {
-                String::new()
-            } else {
-                format!(", touches: {}", item.matched_deps.join(", "))
-            };
-            format!(
-                "{}. {}{} -- {} (via {}{})",
-                i + 1,
-                tag,
-                item.title,
-                desc,
-                item.source_type,
-                deps
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
+    // Each item's age, so "overnight" is a fact the model is given rather
+    // than one it assumes (live 2026-12-08 it called 15- to 48-day-old
+    // advisories "fresh advisories overnight").
+    let ages = {
+        let ids: Vec<i64> = briefing.items.iter().filter_map(|i| i.item_id).collect();
+        crate::open_db_connection()
+            .map(|conn| crate::briefing_exposure::item_ages(&conn, &ids))
+            .unwrap_or_default()
+    };
+    let items_text = synthesis_item_lines(&briefing.items, send_body, &ages);
 
     let chains_text = if briefing.escalating_chains.is_empty() {
         String::new()
@@ -3064,11 +3121,12 @@ QUALITY RULES:
 7. NEVER speculate about implications not stated in the signals. "could impact your X" without evidence is hallucination. Stick to what the signals actually say.
 8. If only 1 cluster is strong, write 1 cluster. Don't force a second cluster from weak signals.
 9. NEVER invent numbers, percentages, or statistics not explicitly stated in the signals. "2-3x", "35%", "second this quarter" are claims -- they must come from the input, not your imagination.
-10. ONLY mention technologies that appear in the developer's installed dependencies list or tech stack. If a signal mentions a package NOT in the developer's dependency list, do not claim it "impacts your stack" or "affects your applications". You may still mention it as industry news, but frame it accordingly: "X released Y" not "X affects your stack".
+10. EXPOSURE IS COMPUTED, NEVER INFERRED. A security signal may carry an EXPOSURE line: 4DA's version check of that advisory against every installed copy in every scanned project. It is the ONLY authority on whether the developer is exposed. If it says a project is affected, say so and name that project. If it says not affected or not installed, you may say so. A security signal with no EXPOSURE line gets no claim either way. The dependency list in the context is a SAMPLE of the most-used direct runtime dependencies: a package missing from it can still be installed (dev-only, transitive, or in a smaller project), so NEVER call a package "not installed", "not in your dependencies" or "not your exposure" because the sample lacks it. For other signals, do not claim a technology "impacts your stack" unless it is in that sample, the tech stack or the signal's touches list; otherwise frame it as industry news: "X released Y", not "X affects your stack".
 11. PROJECTS ARE GROUND TRUTH. Each security alert states its project and scope. Reference the actual project by name (e.g. "in kairos-mvp/backend"). NEVER invent a use-case, feature, or flow the input does not state -- do not say "auth flows", "webhook flows", "payment path" etc. unless those exact words appear in the input. The path is data; the use-case is your imagination.
 12. NO CROSS-PROJECT COMPOUNDING. Two issues only "compound", "combine", or form a "combined exposure" when they are in the SAME project/path. If alert A is in project X and alert B is in project Y, they are SEPARATE issues -- say so, or cover only the strongest. Never manufacture a combined-attack-surface narrative across different projects.
 13. RESPECT SCOPE. An alert marked "in a SIDE project" or "dev-only" is NOT in the app the developer ships. Do not imply it is active core work or that "the attack surface is live" in their main product. State the scope honestly: "in your side project navcal" not "in flows you're actively working on". Lead with PRIMARY-app issues; for side projects, name the project and label it as such.
 14. DO NOT WRITE VERSION NUMBERS. Never put a version number (e.g. 1.16.0, 5.61.6, 9.3.1) in your prose. Name the package and the action -- "upgrade jsonwebtoken", "patch axios" -- and let the SECURITY ALERTS list below carry the exact installed/fixed versions. Stating versions yourself reliably transposes them between packages (e.g. attaching Clerk's 5.61.6 to axios); the list owns versions, you own the "so what".
+15. AGE IS GIVEN. Each signal states how old it is ("N days old", or "first seen N days ago" when its source gives no date, so it may be older). Call something "new", "fresh", "overnight" or "today" only when that age is 0 or 1 day; an older signal is at most "still open" or "recent".
 
 BANNED:
 - Inventing a use-case/feature/flow not stated in the input ("auth flows", "webhook flows", "billing path") -- name the project, not an imagined purpose
@@ -3117,7 +3175,7 @@ Never use "research confirms" for blog posts. Never use "developers report" for 
 
     let user_prompt = format!(
         "Developer context:\nTech stack: {tech}\nWorking on: {topics}\n\
-         Installed dependencies: {deps}\n{preemption}\n\
+         Most-used direct runtime dependencies (a sample, not the full inventory): {deps}\n{preemption}\n\
          {count} signals:\n{items}\n{chains}{gaps}\n\
          Synthesize my morning intelligence briefing.",
         tech = tech_summary,
@@ -3866,6 +3924,7 @@ mod tests {
             alt_sources: vec![],
             section: None,
             triage_reason: None,
+            exposure: None,
         }
     }
 
@@ -4126,6 +4185,7 @@ mod tests {
             alt_sources: vec![],
             section: None,
             triage_reason: None,
+            exposure: None,
         };
         assert_eq!(item.title, "Rust 2026 Edition announced");
         assert_eq!(item.source_type, "hackernews");
@@ -4156,6 +4216,7 @@ mod tests {
                     alt_sources: vec![],
                     section: None,
                     triage_reason: None,
+                    exposure: None,
                 },
                 BriefingItem {
                     title: "Tauri 3.0 beta released".to_string(),
@@ -4172,6 +4233,7 @@ mod tests {
                     alt_sources: vec![],
                     section: None,
                     triage_reason: None,
+                    exposure: None,
                 },
             ],
             total_relevant: 2,
@@ -4323,6 +4385,7 @@ mod tests {
             alt_sources: vec![],
             section: None,
             triage_reason: None,
+            exposure: None,
         }
     }
 

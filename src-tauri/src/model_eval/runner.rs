@@ -94,6 +94,7 @@ fn signal_to_briefing_item(
         alt_sources: vec![],
         section: None,
         triage_reason: None,
+        exposure: None,
     }
 }
 

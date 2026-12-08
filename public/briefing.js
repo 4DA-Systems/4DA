@@ -258,8 +258,22 @@ function buildItemHtml(item) {
     + corrobHtml
     + '<span class="item-title">' + title + '</span>'
     + '</div>'
+    + buildExposureLine(item.exposure)
     + (depsHtml ? '<div class="item-deps">' + depsHtml + '</div>' : '')
     + '</div>';
+}
+
+/**
+ * The version matcher's verdict on a security item, computed in Rust against
+ * every installed copy ("Medium: affects next 16.4.3 in runyourempire/navcal
+ * (direct); fix 16.4.5."). Without it the item showed only its title, and the
+ * summary above guessed exposure (live 2026-12-08 it called three advisories
+ * that hit installed versions "not your exposure").
+ */
+function buildExposureLine(exposure) {
+  if (!exposure || !exposure.line) return '';
+  var state = String(exposure.state || '').replace(/[^a-z_]/g, '');
+  return '<div class="item-exposure item-exposure--' + state + '">' + escapeHtml(exposure.line) + '</div>';
 }
 
 /** Humanize a minute count into "just now" / "Nm ago" / "Nh ago" / "Nd ago". */

@@ -315,6 +315,7 @@ mod tests {
                     alt_sources: vec![],
                     section: None,
                     triage_reason: None,
+                    exposure: None,
                 })
                 .collect(),
             total_relevant: items,

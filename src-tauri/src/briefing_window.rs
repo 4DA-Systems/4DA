@@ -456,6 +456,7 @@ pub async fn trigger_morning_briefing(app: AppHandle) -> crate::error::Result<St
                     alt_sources: vec![],
                     section: None,
                     triage_reason: None,
+                    exposure: None,
                 })
                 .collect()
         } else if let Ok(db) = crate::get_database() {
@@ -489,6 +490,7 @@ pub async fn trigger_morning_briefing(app: AppHandle) -> crate::error::Result<St
                             alt_sources: vec![],
                             section: None,
                             triage_reason: None,
+                            exposure: None,
                         }
                     })
                     .collect()

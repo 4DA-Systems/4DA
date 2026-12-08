@@ -575,6 +575,7 @@ pub async fn trigger_briefing_preview(app: tauri::AppHandle) -> Result<serde_jso
                 alt_sources: vec![],
                 section: None,
                 triage_reason: None,
+                exposure: None,
             },
             BriefingItem {
                 title: "Tauri 3.0 drops macOS 11 support — migration guide".to_string(),
@@ -591,6 +592,7 @@ pub async fn trigger_briefing_preview(app: tauri::AppHandle) -> Result<serde_jso
                 alt_sources: vec![],
                 section: None,
                 triage_reason: None,
+                exposure: None,
             },
             BriefingItem {
                 title: "Show HN: Rust testing framework 10x faster than cargo test".to_string(),
@@ -607,6 +609,7 @@ pub async fn trigger_briefing_preview(app: tauri::AppHandle) -> Result<serde_jso
                 alt_sources: vec![],
                 section: None,
                 triage_reason: None,
+                exposure: None,
             },
         ],
         total_relevant: 3,

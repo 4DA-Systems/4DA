@@ -11,6 +11,7 @@ type Df = Record<string, number | boolean | string | null>;
 interface Builders {
   buildFreshnessLine: (df: Df | null) => string;
   buildPersistentStrip: (alerts: Record<string, unknown>[]) => string;
+  buildExposureLine: (exposure: Record<string, unknown> | null | undefined) => string;
 }
 
 function loadBuilders(): Builders {
@@ -21,7 +22,7 @@ function loadBuilders(): Builders {
     .mockImplementation(() => document.createElement('div'));
   try {
     return new Function(
-      `${source}\nreturn { buildFreshnessLine: buildFreshnessLine, buildPersistentStrip: buildPersistentStrip };`,
+      `${source}\nreturn { buildFreshnessLine: buildFreshnessLine, buildPersistentStrip: buildPersistentStrip, buildExposureLine: buildExposureLine };`,
     )() as Builders;
   } finally {
     byId.mockRestore();
@@ -29,7 +30,7 @@ function loadBuilders(): Builders {
   }
 }
 
-const { buildFreshnessLine, buildPersistentStrip } = loadBuilders();
+const { buildFreshnessLine, buildPersistentStrip, buildExposureLine } = loadBuilders();
 
 const receipt = (over: Df = {}): Df => ({
   last_run_items_scored: 104,
@@ -95,5 +96,29 @@ describe('buildPersistentStrip', () => {
   it('omits the date when none is known', () => {
     const html = buildPersistentStrip([{ package_name: 'tokio' }]);
     expect(html).toContain('1 known advisory still open<');
+  });
+});
+
+describe('buildExposureLine', () => {
+  it('shows the matcher verdict on an affected advisory (live 2026-12-08)', () => {
+    const html = buildExposureLine({
+      state: 'affected',
+      line: 'Medium: affects next 16.4.3 in runyourempire/navcal (direct); fix 16.4.5.',
+      package: 'next',
+    });
+    expect(html).toBe(
+      '<div class="item-exposure item-exposure--affected">Medium: affects next 16.4.3 in runyourempire/navcal (direct); fix 16.4.5.</div>',
+    );
+  });
+
+  it('renders nothing for an item without a verdict', () => {
+    expect(buildExposureLine(undefined)).toBe('');
+    expect(buildExposureLine({ state: 'clear', line: '' })).toBe('');
+  });
+
+  it('escapes the line and keeps the state class to a known shape', () => {
+    const html = buildExposureLine({ state: 'clear" onmouseover="x', line: '<b>x</b>' });
+    expect(html).toContain('item-exposure--clearonmouseoverx"');
+    expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
   });
 });
