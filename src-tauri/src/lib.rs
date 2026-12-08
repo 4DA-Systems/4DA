@@ -255,6 +255,7 @@ mod achievement_engine;
 mod achievement_engine;
 mod briefing_dedupe;
 mod briefing_dev_tags;
+mod briefing_exposure;
 mod briefing_groundedness;
 mod briefing_meta;
 #[cfg(test)]

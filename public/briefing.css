@@ -560,6 +560,17 @@ html, body {
   padding-left: 0;
 }
 
+/* The version matcher's verdict on a security item (briefing_exposure.rs). */
+.item-exposure {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.item-exposure--affected {
+  color: var(--accent-amber);
+}
+
 .dep-pill {
   font-family: var(--font-mono);
   font-size: 9px;

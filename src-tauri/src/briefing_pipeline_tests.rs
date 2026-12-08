@@ -49,6 +49,7 @@ fn mk(title: &str, source: &str, score: f32) -> BriefingItem {
         alt_sources: vec![],
         section: None,
         triage_reason: None,
+        exposure: None,
     }
 }
 
@@ -323,6 +324,7 @@ async fn live_snapshot_morning_synthesis() {
             alt_sources: vec![],
             section: None,
             triage_reason: None,
+            exposure: None,
         })
         .collect();
     let briefing = crate::monitoring_briefing::build_enriched_briefing(raw, "en", true);
