@@ -9,14 +9,10 @@ ignore = [
     # Will be resolved when Tauri migrates to GTK4. Not exploitable.
     "RUSTSEC-2024-0413", # REVISIT BY 2027-05-12
 
-    # rsa (RUSTSEC-2023-0071) — Marvin Attack timing sidechannel, fixed in rsa 0.10.0.
-    # Still needed: rsa 0.9.10 via jsonwebtoken 11.1.0, newest release, no fixed line
-    # admitted (it requires rsa ^0.9.6, and no 0.9 release has the fix); direct rsa is
-    # on 0.10.0. Checked 2026-11-11.
-    # Only compiled under `enterprise` feature for JWT RS256 verification (not decryption).
-    # Full risk assessment in deny.toml. Monitoring: https://rustsec.org/advisories/RUSTSEC-2023-0071
-    # REVISIT: drop when jsonwebtoken moves to rsa >=0.10.
-    "RUSTSEC-2023-0071", # REVISIT BY 2027-02-12
+    # rsa (RUSTSEC-2023-0071), crypto-bigint 0.5 (RUSTSEC-2026-0387) and curve25519-dalek 4.1.3
+    # (RUSTSEC-2026-0620) were ignored here until 2026-12-09: all three came only from
+    # jsonwebtoken 11. jsonwebtoken 12 moved to rsa 0.10, p256/p384 0.14 (crypto-bigint 0.7) and
+    # ed25519-dalek 3 (curve25519-dalek 5.1), so none of the three is in Cargo.lock any more.
 
     # quick-xml <0.41 (RUSTSEC-2026-0194 / RUSTSEC-2026-0195) was ignored here
     # until 2026-08-14. RESOLVED, not suppressed: calamine 0.36, docx-rs 0.4.21
@@ -113,33 +109,4 @@ ignore = [
     "RUSTSEC-2026-0546", # zip chained symlink escape on extract (REVISIT BY 2027-02-19)
     "RUSTSEC-2026-0547", # zip legacy decoders, legacy-zip not compiled for docx-rs's copy (REVISIT BY 2027-02-19)
     "RUSTSEC-2026-0548", # zip ZipStreamReader local-header names, docx-rs uses ZipArchive (REVISIT BY 2027-02-19)
-    # -----------------------------------------------------------------------
-    # crypto-bigint <0.7.6 timing variability (RUSTSEC-2026-0387). The 0.7
-    # copy is bumped to 0.7.10. The remaining 0.5.5 copy has no fix (patched
-    # >=0.7.6 only) and comes from jsonwebtoken 11.1 (newest) -> p256/p384 0.13
-    # -> elliptic-curve 0.13. Checked 2026-10-25:
-    # - jsonwebtoken is optional, behind the `enterprise` feature, which no
-    #   shipped build enables (`cargo tree -i crypto-bigint@0.5.5 --target all`
-    #   prints nothing; only the CI feature matrix compiles it).
-    # - With enterprise on, sso_crypto.rs uses ES256/ES384 only to VERIFY an
-    #   IdP id_token: public key, signature and message are all public, so a
-    #   timing leak there reveals no secret.
-    # REVISIT: drop when jsonwebtoken moves to p256/p384 0.14 (crypto-bigint 0.7).
-    "RUSTSEC-2026-0387", # crypto-bigint 0.5 timing, enterprise-only ES verify (REVISIT BY 2027-02-12)
-    # -----------------------------------------------------------------------
-    # curve25519-dalek AVX-512 scalar multiplication bug (RUSTSEC-2026-0620,
-    # patched >=5.1.0 only, no fixed 4.x). The 5.x copy (ed25519-dalek 3,
-    # x25519-dalek 3) is bumped to 5.1.0. The remaining 4.1.3 copy comes from
-    # jsonwebtoken 11.1 (newest 11.x) -> ed25519-dalek 2.2. Checked 2026-11-30:
-    # - In 4.1.3 the AVX-512 (IFMA) code is compiled only with cfg(nightly):
-    #   src/backend/vector/mod.rs `#[cfg(nightly)] pub mod ifma;` and every
-    #   avx512 dispatch in src/backend/mod.rs is
-    #   `cfg(all(curve25519_dalek_backend = "simd", nightly))`. build.rs sets
-    #   `nightly` only when rustc's channel is Nightly. 4DA builds on stable
-    #   (rust-toolchain.toml pins 1.95.0; CI installs stable), so only the
-    #   serial / AVX2 paths are built, which the advisory says are fine.
-    # - jsonwebtoken is optional (`enterprise`), and sso_crypto.rs accepts only
-    #   RS256/384/512 and ES256/384, never EdDSA.
-    # REVISIT: drop when jsonwebtoken 12 (ed25519-dalek 3) is adopted.
-    "RUSTSEC-2026-0620", # curve25519-dalek 4.1.3 AVX-512, nightly-only code, stable build (REVISIT BY 2027-02-28)
 ]
