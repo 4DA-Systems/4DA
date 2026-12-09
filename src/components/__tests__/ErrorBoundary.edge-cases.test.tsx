@@ -5,7 +5,7 @@
  * Covers multiple children throwing, nested error boundaries,
  * different error types, and recovery after multiple errors.
  */
-import React from 'react';
+import type React from 'react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ErrorBoundary } from '../ErrorBoundary';
