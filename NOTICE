@@ -15,9 +15,9 @@ build edges, all target platforms). npm packages are the production
 dependency closure reported by `pnpm licenses list --prod`. Dev-only
 dependencies are omitted because they are not distributed.
 
-Totals: 820 Rust crates, 41 npm packages.
+Totals: 822 Rust crates, 41 npm packages.
 
-Rust Crates (820)
+Rust Crates (822)
 -----------------
 
 adler2 2.0.1 - 0BSD OR MIT OR Apache-2.0 - https://github.com/oyvindln/adler2
@@ -428,6 +428,8 @@ objc2-ui-kit 0.3.2 - Zlib OR Apache-2.0 OR MIT - https://github.com/madsmtm/objc
 objc2-user-notifications 0.3.2 - Zlib OR Apache-2.0 OR MIT - https://github.com/madsmtm/objc2
 objc2-web-kit 0.3.2 - Zlib OR Apache-2.0 OR MIT - https://github.com/madsmtm/objc2
 once_cell 1.21.4 - MIT OR Apache-2.0 - https://github.com/matklad/once_cell
+onig 6.5.3 - MIT - https://github.com/iwillspeak/rust-onig
+onig_sys 69.9.3 - MIT - https://github.com/rust-onig/rust-onig
 open 5.4.4 - MIT - https://github.com/Byron/open-rs
 openssl-probe 0.2.1 - MIT OR Apache-2.0 - https://github.com/rustls/openssl-probe
 option-ext 0.2.0 - MPL-2.0 - https://github.com/soc/option-ext.git
