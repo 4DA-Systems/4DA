@@ -60,6 +60,18 @@ impl ExcludedPurge {
     }
 }
 
+/// A transaction that takes the write lock when it begins. The purges below
+/// read before they write. In a deferred transaction the first write has to
+/// upgrade a read snapshot, and SQLite refuses that upgrade with SQLITE_BUSY
+/// at once, without the busy handler, when another connection holds the write
+/// lock or has committed since the read began. Startup lost the
+/// excluded-project purge that way at 3 of 4 GUI start-ups on 2026-12-08/09
+/// ("database is locked" 58 ms after it began). Taking the lock up front waits
+/// on busy_timeout like any other writer.
+fn write_tx(conn: &rusqlite::Connection) -> SqliteResult<rusqlite::Transaction<'_>> {
+    rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)
+}
+
 /// Retire the rows of projects the user has EXCLUDED from their stack.
 ///
 /// The lockfile and manifest walks skip excluded paths, so nothing ever
@@ -83,7 +95,7 @@ pub fn purge_excluded_project_rows(
     if excluded.is_empty() {
         return Ok(out);
     }
-    let tx = conn.unchecked_transaction()?;
+    let tx = write_tx(conn)?;
     // The inventory tables were missing here, so an excluded project's
     // `dependency_instances` / `dependency_edges` outlived the exclusion
     // forever (live 2026-10-02: 5,081 instances and 7,219 edges under seven
@@ -299,7 +311,7 @@ fn purge_hard_excluded_rows(
 pub fn purge_non_project_intelligence(
     conn: &rusqlite::Connection,
 ) -> SqliteResult<NonProjectPurge> {
-    let tx = conn.unchecked_transaction()?;
+    let tx = write_tx(conn)?;
     let mut counts = NonProjectPurge {
         detected_projects: purge_hard_excluded_rows(&tx, "detected_projects", "path")?,
         project_dependencies: purge_hard_excluded_rows(
@@ -517,7 +529,7 @@ fn purge_builtin_rows(
 pub fn purge_builtin_import_dependencies(
     conn: &rusqlite::Connection,
 ) -> SqliteResult<BuiltinImportPurge> {
-    let tx = conn.unchecked_transaction()?;
+    let tx = write_tx(conn)?;
     let mut counts = BuiltinImportPurge {
         user_dependencies: purge_builtin_rows(&tx, "user_dependencies", "ecosystem")?,
         project_dependencies: purge_builtin_rows(&tx, "project_dependencies", "language")?,

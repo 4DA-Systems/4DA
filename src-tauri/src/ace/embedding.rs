@@ -168,8 +168,17 @@ impl EmbeddingService {
 
         // Check caches first
         for (i, text) in texts.iter().enumerate() {
-            if let Some(cached) = self.cache.lock().get(text) {
-                results.push((i, cached.clone()));
+            // Take the in-memory hit into a local, so the guard is released at
+            // the end of this statement. Written as `if let Some(c) =
+            // self.cache.lock().get(text)`, the guard lives (edition 2021)
+            // until the end of the whole if/else, so the `else` branch's
+            // `self.cache.lock()` blocked forever on parking_lot's
+            // non-reentrant mutex. It hung the active-topic job, and every job
+            // queued behind its locks, whenever a topic was in the database
+            // cache but not in this process's memory (live 12-08 and 12-09).
+            let in_memory = self.cache.lock().get(text).cloned();
+            if let Some(cached) = in_memory {
+                results.push((i, cached));
             } else if self.config.cache_enabled {
                 if let Ok(Some(cached)) = self.get_cached_embedding(text) {
                     self.cache.lock().insert(text.clone(), cached.clone());
@@ -545,6 +554,32 @@ mod tests {
         // Verify it's in the database
         let cached = service.get_cached_embedding("cached text").unwrap();
         assert!(cached.is_some());
+    }
+
+    /// A text in the database cache but not in this process's memory (a fresh
+    /// process, the same database) took the `else` branch of `embed_batch`
+    /// while the in-memory guard was still held, and blocked forever. Runs on
+    /// a thread so a regression fails in seconds instead of hanging the suite.
+    #[test]
+    fn embed_batch_returns_a_database_cached_text_without_deadlocking() {
+        let conn = setup_test_db();
+        let first = EmbeddingService::new(mock_config(), conn.clone());
+        let expected = first.embed("database").unwrap();
+        drop(first);
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let fresh = EmbeddingService::new(mock_config(), conn);
+            let out = fresh.embed_batch(&["database".to_string(), "rust".to_string()]);
+            let _ = tx.send(out.map(|v| (v, fresh.cache.lock().contains_key("database"))));
+        });
+        let (embeddings, warmed) = rx
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("embed_batch deadlocked on a database-cached text")
+            .unwrap();
+        assert_eq!(embeddings.len(), 2);
+        assert_eq!(embeddings[0], expected, "served from the database cache");
+        assert!(warmed, "the database hit warms the in-memory cache");
     }
 
     #[test]
