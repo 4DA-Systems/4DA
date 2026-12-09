@@ -1,11 +1,15 @@
 {
   "name": "4da",
-  "version": "6.7.0",
-  "description": "Upgrade intelligence for your agent: what an upgrade changes and where it touches your code, CVE scans against your real lockfiles, upgrade plans, decision memory. Only public package names and versions leave the machine.",
+  "version": "6.7.1",
+  "description": "Upgrade intelligence for your agent: what an upgrade changes and where it touches your code, CVE scans against your real lockfiles, upgrade plans, decision memory. Public package names and versions go to OSV.dev and the package registries when a tool needs them; private ones (.npmrc private scopes, GOPRIVATE, private indexes) never do. upgrade_impact also reads the public GitHub repository a package's registry names, without credentials (FOURDA_GITHUB_CHANGELOG=false turns that off). Source code never leaves the machine.",
   "mcpServers": {
     "4da": {
       "command": "npx",
-      "args": ["-y", "--prefer-offline", "@4da/mcp-server@6.7.0"]
+      "args": [
+        "-y",
+        "--prefer-offline",
+        "@4da/mcp-server@6.7.1"
+      ]
     }
   }
 }
