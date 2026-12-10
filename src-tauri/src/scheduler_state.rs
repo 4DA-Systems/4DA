@@ -251,6 +251,12 @@ fn format_outcome(error: Option<&str>) -> String {
 /// live audit). Best-effort like everything else here: failures are logged,
 /// never propagated.
 pub fn record_outcome(job_name: &str, error: Option<&str>, duration_ms: u64) {
+    // Counted before the write, so a job that reported its outcome still counts
+    // as having reported it when the write itself fails.
+    *outcome_reports_by_job()
+        .lock()
+        .entry(job_name.to_string())
+        .or_insert(0) += 1;
     let conn = match open_db_connection() {
         Ok(c) => c,
         Err(e) => {
@@ -264,6 +270,26 @@ pub fn record_outcome(job_name: &str, error: Option<&str>, duration_ms: u64) {
         }
     };
     record_outcome_on(&conn, job_name, error, duration_ms);
+}
+
+/// Outcomes reported per job name in this process, through [`record_outcome`].
+fn outcome_reports_by_job() -> &'static parking_lot::Mutex<std::collections::HashMap<String, u64>> {
+    static REPORTS: std::sync::OnceLock<
+        parking_lot::Mutex<std::collections::HashMap<String, u64>>,
+    > = std::sync::OnceLock::new();
+    REPORTS.get_or_init(Default::default)
+}
+
+/// How many outcomes this process has reported for `job_name` (0 = none).
+/// The scheduler's job wrapper reads it before and after a run: a job that
+/// reported its own outcome during the run keeps it, and a run that reported
+/// nothing is written as `ok` by the wrapper.
+pub(crate) fn outcome_reports(job_name: &str) -> u64 {
+    outcome_reports_by_job()
+        .lock()
+        .get(job_name)
+        .copied()
+        .unwrap_or(0)
 }
 
 /// Connection-injected implementation of [`record_outcome`] (hermetic tests).
