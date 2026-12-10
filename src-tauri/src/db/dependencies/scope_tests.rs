@@ -473,6 +473,61 @@ fn excluded_project_inventory_is_purged() {
     assert_eq!(left, 2, "the included project's inventory is untouched");
 }
 
+/// The purge reads before it deletes. In a deferred transaction that DELETE
+/// had to upgrade a read snapshot while another connection held the write
+/// lock, and SQLite refuses the upgrade with SQLITE_BUSY at once, without the
+/// busy handler: "database is locked" at 3 of 4 GUI start-ups on 2026-12-08/09.
+/// With the write lock taken up front the purge waits for the other writer.
+#[test]
+fn excluded_purge_waits_for_a_concurrent_writer_instead_of_failing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("purge.db");
+    let open = || {
+        let c = rusqlite::Connection::open(&path).unwrap();
+        c.busy_timeout(std::time::Duration::from_secs(5)).unwrap();
+        c
+    };
+    let conn = open();
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         CREATE TABLE user_dependencies (project_path TEXT, package_name TEXT);
+         CREATE TABLE project_dependencies (project_path TEXT, package_name TEXT);
+         CREATE TABLE dependency_alerts (package_name TEXT, project_path TEXT);
+         INSERT INTO project_dependencies VALUES
+             ('c:/users/me/documents/old-app', 'rkyv'), ('d:/4da/src-tauri', 'tokio');",
+    )
+    .unwrap();
+
+    let other = open();
+    let (held, wait_held) = std::sync::mpsc::channel();
+    let writer = std::thread::spawn(move || {
+        other
+            .execute_batch(
+                "BEGIN IMMEDIATE;
+                 INSERT INTO user_dependencies VALUES ('d:/4da/src-tauri', 'serde');",
+            )
+            .unwrap();
+        held.send(()).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        other.execute_batch("COMMIT").unwrap();
+    });
+    wait_held.recv().unwrap();
+
+    let excluded = vec![r"C:\Users\me\Documents\old-app".to_string()];
+    let counts = crate::db::purge_excluded_project_rows(&conn, &excluded)
+        .expect("the purge waits for the other writer instead of failing with SQLITE_BUSY");
+    writer.join().unwrap();
+    assert_eq!(counts.project_dependencies, 1, "the excluded project's row");
+    let kept: Vec<String> = conn
+        .prepare("SELECT project_path FROM project_dependencies")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .filter_map(Result::ok)
+        .collect();
+    assert_eq!(kept, vec!["d:/4da/src-tauri".to_string()]);
+}
+
 /// AD-046: a transitive row's `is_dev` follows the lockfile's LATEST verdict,
 /// in both directions; a row the manifest marked direct keeps the manifest's.
 /// The old `MIN(existing, new)` could only ever clear the flag — every row was
