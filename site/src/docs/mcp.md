@@ -12,10 +12,10 @@ templateEngineOverride: md
 The fastest way to try 4DA is to plug it into the AI tools you already use. For Claude Code it is one command:
 
 ```bash
-claude mcp add --scope user 4da -- npx -y --prefer-offline @4da/mcp-server@6.7.0
+claude mcp add --scope user 4da -- npx -y --prefer-offline @4da/mcp-server@6.7.1
 ```
 
-Run the server once in a terminal first: `npx -y @4da/mcp-server@6.7.0 --version` should print the version. The first run downloads the package, and an editor gives a server a fixed time to start (Claude Code 30 seconds); a download the editor ends part-way can leave npx with a half-unpacked copy that fails every later start. If that happened, delete the `_npx` folder inside the folder `npm config get cache` prints and start again.
+Run the server once in a terminal first: `npx -y @4da/mcp-server@6.7.1 --version` should print the version. The first run downloads the package, and an editor gives a server a fixed time to start (Claude Code 30 seconds); a download the editor ends part-way can leave npx with a half-unpacked copy that fails every later start. If that happened, delete the `_npx` folder inside the folder `npm config get cache` prints and start again.
 
 The server scans the project your editor has open, detects your stack, and gives your assistant live vulnerability scanning, dependency health, upgrade planning, and ecosystem intelligence. No API keys. No accounts. Works standalone — no desktop app required.
 
@@ -30,7 +30,7 @@ Point any MCP-compatible client — Claude Code, Cursor, Windsurf, VS Code (Copi
   "mcpServers": {
     "4da": {
       "command": "npx",
-      "args": ["-y", "--prefer-offline", "@4da/mcp-server@6.7.0"]
+      "args": ["-y", "--prefer-offline", "@4da/mcp-server@6.7.1"]
     }
   }
 }

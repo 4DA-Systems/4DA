@@ -129,7 +129,7 @@ permalink: "/mcp/"
       <div class="tool-grid">
         <div class="tool"><div class="tname">vulnerability_scan</div><p>The full resolvable lockfile tree &mdash; transitives included &mdash; against OSV.dev: severity, fix versions, upgrade commands, and a coverage report naming any lockfile it could not read. Your agent checks <em>before</em> it bumps.</p></div>
         <div class="tool"><div class="tname">upgrade_impact</div><p>Before a bump: what changed between your installed version and the target, which entries are breaking, and which of your files import the package.</p></div>
-        <div class="tool"><div class="tname">dependency_check</div><p>Before an install: proceed / wait / review / avoid, from advisories, release age, publisher trust and new install scripts.</p></div>
+        <div class="tool"><div class="tname">dependency_check</div><p>Before an install: proceed / wait / review / avoid, from advisories, release age, publisher trust and new install scripts; unknown when a registry or OSV.dev lookup fails, never a guess.</p></div>
         <div class="tool"><div class="tname">dependency_health</div><p>Freshness, deprecations, known issues across npm, Rust, Python, Go.</p></div>
         <div class="tool"><div class="tname">upgrade_planner</div><p>What to upgrade, in what order: the smallest version that clears every advisory against the package, checked before it is recommended &mdash; or the exact lockfile-refresh command when a refresh is enough.</p></div>
         <div class="tool"><div class="tname">what_should_i_know</div><p>Pre-task briefing: advisories and decisions relevant to the task your agent is about to start.</p></div>
