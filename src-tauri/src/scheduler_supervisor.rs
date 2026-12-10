@@ -63,7 +63,61 @@ impl std::fmt::Display for JobFailure {
 /// overran (the future is dropped at its next await) or panicked; the failure
 /// is logged and written as the job's `scheduler_state` outcome. Either way
 /// the job has ended, which counts as scheduler progress.
+///
+/// A run that ends normally is written as `ok`, unless the job reported an
+/// outcome of its own under `name` during the run (a body that records its
+/// own error keeps it). Before, only failures were written here, so a job
+/// that never records success itself (`chain_notify`, `active_topic_embedding`,
+/// the suns tick) showed its last timeout as `last_outcome` for as long as it
+/// went on succeeding.
 pub(crate) async fn run_job<F>(
+    name: &'static str,
+    budget: Duration,
+    fut: F,
+) -> Result<F::Output, JobFailure>
+where
+    F: Future,
+{
+    let run = OkReport::start(name);
+    let ended = run_job_recording_failures(name, budget, fut).await;
+    if ended.is_ok() {
+        run.finish();
+    }
+    ended
+}
+
+/// Writes `ok` for a run that ended normally, unless the job reported an
+/// outcome of its own under the same name while it ran.
+struct OkReport {
+    name: &'static str,
+    reports_before: u64,
+    started: std::time::Instant,
+}
+
+impl OkReport {
+    fn start(name: &'static str) -> Self {
+        Self {
+            name,
+            reports_before: crate::scheduler_state::outcome_reports(name),
+            started: std::time::Instant::now(),
+        }
+    }
+
+    fn finish(self) {
+        if crate::scheduler_state::outcome_reports(self.name) == self.reports_before {
+            crate::scheduler_state::record_outcome(
+                self.name,
+                None,
+                u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            );
+        }
+    }
+}
+
+/// [`run_job`] without the `ok` report: the timeout, the panic containment and
+/// the failure record. [`run_blocking_job`] reports `ok` itself, because a
+/// blocking body that panicked still ends its pool task normally.
+async fn run_job_recording_failures<F>(
     name: &'static str,
     budget: Duration,
     fut: F,
@@ -123,6 +177,7 @@ where
         return Err(JobFailure::StillRunning);
     }
     let guard = InFlight(name);
+    let run = OkReport::start(name);
     // A real pool thread (`spawn_blocking`), not `ipc_blocking`'s
     // `block_in_place`: that runs the body on this task, where no timeout can
     // reach it.
@@ -130,8 +185,11 @@ where
         let _guard = guard;
         body()
     });
-    match run_job(name, budget, task).await {
-        Ok(Ok(v)) => Ok(v),
+    match run_job_recording_failures(name, budget, task).await {
+        Ok(Ok(v)) => {
+            run.finish();
+            Ok(v)
+        }
         Ok(Err(e)) => {
             error!(target: "4da::monitor", job = name, error = %e, "Scheduler job panicked on the blocking pool");
             crate::scheduler_state::record_outcome(name, Some("panicked"), 0);
@@ -392,6 +450,65 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(900)).await;
         let third = run_blocking_job("test_inflight", JOB_BUDGET, || 2).await;
         assert_eq!(third, Ok(2), "runs again once the first body ended");
+    }
+
+    /// A run that ends normally is reported as an outcome, so `last_outcome`
+    /// stops showing an old timeout once the job succeeds again: before, only
+    /// failures were written here and a recovered job read as failing forever.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_run_that_ends_normally_reports_ok() {
+        use crate::scheduler_state::outcome_reports;
+        let before = outcome_reports("test_reports_ok");
+        assert_eq!(
+            run_job("test_reports_ok", JOB_BUDGET, async { 3 }).await,
+            Ok(3)
+        );
+        assert_eq!(outcome_reports("test_reports_ok"), before + 1);
+        let before = outcome_reports("test_reports_ok_blocking");
+        assert_eq!(
+            run_blocking_job("test_reports_ok_blocking", JOB_BUDGET, || 4).await,
+            Ok(4)
+        );
+        assert_eq!(outcome_reports("test_reports_ok_blocking"), before + 1);
+    }
+
+    /// A body that records its own outcome (db_maintenance records its own
+    /// error) keeps it: the wrapper does not write `ok` over it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_job_that_reports_its_own_outcome_keeps_it() {
+        use crate::scheduler_state::{outcome_reports, record_outcome};
+        let before = outcome_reports("test_reports_own");
+        let r = run_blocking_job("test_reports_own", JOB_BUDGET, || {
+            record_outcome("test_reports_own", Some("vacuum failed"), 5);
+        })
+        .await;
+        assert_eq!(r, Ok(()));
+        assert_eq!(
+            outcome_reports("test_reports_own"),
+            before + 1,
+            "only the body's own report: the wrapper wrote nothing over it"
+        );
+        // A report under another job's name (daily_maintenance records vacuum
+        // and retention) does not stand in for this job's own outcome.
+        let before = outcome_reports("test_reports_parent");
+        let r = run_blocking_job("test_reports_parent", JOB_BUDGET, || {
+            record_outcome("test_reports_child", None, 1);
+        })
+        .await;
+        assert_eq!(r, Ok(()));
+        assert_eq!(outcome_reports("test_reports_parent"), before + 1);
+    }
+
+    /// A blocking body that panicked ends its pool task normally; it is
+    /// reported once, as `panicked`, never first as `ok`.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_panicked_blocking_body_is_not_reported_ok() {
+        use crate::scheduler_state::outcome_reports;
+        let before = outcome_reports("test_reports_panic");
+        let r: Result<(), _> =
+            run_blocking_job("test_reports_panic", JOB_BUDGET, || panic!("pool boom")).await;
+        assert_eq!(r, Err(JobFailure::Panicked));
+        assert_eq!(outcome_reports("test_reports_panic"), before + 1);
     }
 
     /// Every finished job counts as progress, so a tick of several long jobs
