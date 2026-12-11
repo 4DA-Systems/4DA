@@ -208,7 +208,7 @@ exr 1.74.2 - BSD-3-Clause - https://github.com/johannesvollmer/exrs
 fallible-iterator 0.3.0 - MIT/Apache-2.0 - https://github.com/sfackler/rust-fallible-iterator
 fallible-streaming-iterator 0.1.9 - MIT/Apache-2.0 - https://github.com/sfackler/fallible-streaming-iterator
 fast-float2 0.2.4 - MIT OR Apache-2.0 - https://github.com/Alexhuszagh/fast-float-rust
-fastembed 7.8.0 - Apache-2.0 - https://github.com/Anush008/fastembed-rs
+fastembed 7.8.1 - Apache-2.0 - https://github.com/Anush008/fastembed-rs
 fastrand 2.5.0 - Apache-2.0 OR MIT - https://github.com/smol-rs/fastrand
 fax 0.2.7 - MIT - https://github.com/pdf-rs/fax
 fdeflate 0.3.7 - MIT OR Apache-2.0 - https://github.com/image-rs/fdeflate
@@ -247,7 +247,7 @@ gethostname 1.1.0 - Apache-2.0 - https://codeberg.org/swsnr/gethostname.rs.git
 getopts 0.2.24 - MIT OR Apache-2.0 - https://github.com/rust-lang/getopts
 getrandom 0.2.17 - MIT OR Apache-2.0 - https://github.com/rust-random/getrandom
 getrandom 0.3.4 - MIT OR Apache-2.0 - https://github.com/rust-random/getrandom
-getrandom 0.4.3 - MIT OR Apache-2.0 - https://github.com/rust-random/getrandom
+getrandom 0.4.4 - MIT OR Apache-2.0 - https://github.com/rust-random/getrandom
 gif 0.14.2 - MIT OR Apache-2.0 - https://github.com/image-rs/image-gif
 gio 0.18.4 - MIT - https://github.com/gtk-rs/gtk-rs-core
 gio-sys 0.18.1 - MIT - https://github.com/gtk-rs/gtk-rs-core
@@ -497,7 +497,7 @@ quinn-udp 0.5.16 - MIT OR Apache-2.0 - https://github.com/quinn-rs/quinn
 quote 1.0.47 - MIT OR Apache-2.0 - https://github.com/dtolnay/quote
 quoted_printable 0.5.2 - 0BSD - https://github.com/staktrace/quoted-printable
 r-efi 5.3.0 - MIT OR Apache-2.0 OR LGPL-2.1-or-later - https://github.com/r-efi/r-efi
-r-efi 6.0.0 - MIT OR Apache-2.0 OR LGPL-2.1-or-later - https://github.com/r-efi/r-efi
+r-efi 7.2.0 - MIT OR Apache-2.0 OR LGPL-2.1-or-later - https://github.com/r-efi/r-efi
 rand 0.9.5 - MIT OR Apache-2.0 - https://github.com/rust-random/rand
 rand 0.10.4 - MIT OR Apache-2.0 - https://github.com/rust-random/rand
 rand_chacha 0.9.0 - MIT OR Apache-2.0 - https://github.com/rust-random/rand
