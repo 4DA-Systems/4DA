@@ -435,7 +435,7 @@ jobs:
       # every leg and running it four times would only burn minutes.
       - name: Install cargo-deny (prebuilt)
         if: matrix.label == 'Linux'
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-deny
 
