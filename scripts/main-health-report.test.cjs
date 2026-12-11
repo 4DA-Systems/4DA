@@ -107,7 +107,8 @@ test('no runner on the last attempt is reported, and does not claim pull request
   assert.doesNotMatch(r.body, /Every PR is blocked/);
   assert.match(r.body, /- Rust \(macos, nightly\): GitHub assigned no runner in 3 attempt\(s\)/);
   assert.match(r.body, /gh run rerun 48639486946 --failed/);
-  assert.ok(r.body.includes(RUN_URL));
+  // The link stands on a line of its own.
+  assert.strictEqual(r.body.split('\n').filter((line) => line === RUN_URL).length, 1);
 });
 
 test('2026-12-07: a leg that ran and failed is red at once, whatever else never started', () => {
