@@ -80,6 +80,17 @@ updates:
       timezone: "Etc/UTC"
     open-pull-requests-limit: 5
     groups:
+      # ocrs and rten arrive as ONE pull request. ocrs is built on one exact
+      # rten release, and extractors/image.rs hands a rten::Model to ocrs, so
+      # the two only compile together. That code sits behind the `ocr` cargo
+      # feature, which no CI leg builds: on 2026-11-25 they arrived as two pull
+      # requests (#1176, #1177), each green, and each would have left
+      # `--features ocr` unable to build. Listed first because a dependency
+      # joins the first group it matches. Before merging a bump of this group,
+      # run it by hand (the models come with `pnpm install`):
+      #   cargo test --features ocr --lib extractors::image -- --include-ignored
+      ocr-engine:
+        patterns: ["ocrs", "rten", "rten-*"]
       minor-and-patch:
         update-types: ["minor", "patch"]
     cooldown:
