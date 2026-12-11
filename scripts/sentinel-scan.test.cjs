@@ -267,3 +267,56 @@ test("tauri alignment: the #1044 drift on main is a WARNING (never critical) nam
   assert.match(out[0].detail, /^read from origin\/main\n/);
   assert.match(out[0].detail, /SAME PR/);
 });
+
+// ── 2026-12-10: a leg GitHub never gave a runner read as "every PR is blocked" ──
+const neverRan = (name) => ({ name, conclusion: "cancelled", neverStarted: true });
+const ranAndFailed = (name) => ({ name, conclusion: "failure", neverStarted: false });
+
+test("merge gate: a scheduled leg with no runner is a WARNING that says nothing ran, with the rerun command", () => {
+  const out = classifyMergeGateHealth({
+    scheduledValidate: "failure",
+    scheduledValidateLegs: [neverRan("Rust (macos, nightly)")],
+    scheduledValidateRunId: 48639486946,
+  });
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].severity, "warning");
+  assert.match(out[0].message, /assigned no runner to Rust \(macos, nightly\)/);
+  assert.match(out[0].message, /not known red/);
+  assert.doesNotMatch(out[0].message, /every PR is blocked/);
+  assert.match(out[0].detail, /gh run rerun 48639486946 --failed/);
+});
+
+test("merge gate: a scheduled-only leg that ran and failed is a WARNING that PRs are not blocked", () => {
+  const out = classifyMergeGateHealth({
+    scheduledValidate: "failure",
+    scheduledValidateLegs: [ranAndFailed("Rust (macos, nightly)")],
+  });
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].severity, "warning");
+  assert.match(out[0].message, /are not blocked/);
+  assert.match(out[0].message, /Rust \(macos, nightly\)/);
+});
+
+test("merge gate: a leg pull requests run stays CRITICAL and is named, whatever else never started", () => {
+  const out = classifyMergeGateHealth({
+    scheduledValidate: "failure",
+    scheduledValidateLegs: [neverRan("Rust (macos, nightly)"), ranAndFailed("Rust (default)"), ranAndFailed("Relay")],
+  });
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].severity, "critical");
+  assert.match(out[0].message, /every PR is blocked/);
+  assert.match(out[0].detail, /legs that did not pass: Rust \(macos, nightly\), Rust \(default\), Relay/);
+});
+
+test("merge gate: a red scheduled run whose legs could not be read keeps the CRITICAL reading", () => {
+  for (const legs of [null, []]) {
+    const out = classifyMergeGateHealth({ scheduledValidate: "failure", scheduledValidateLegs: legs });
+    assert.strictEqual(out.length, 1);
+    assert.strictEqual(out[0].severity, "critical");
+  }
+});
+
+test("merge gate: legs are ignored unless the scheduled run failed", () => {
+  const out = classifyMergeGateHealth({ scheduledValidate: "success", scheduledValidateLegs: [ranAndFailed("Rust (default)")] });
+  assert.deepStrictEqual(out, []);
+});
