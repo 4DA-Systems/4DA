@@ -1822,15 +1822,25 @@ jobs:
   #
   # Two conditions are reported:
   #   RED     — Validate Success failed on main itself. Every PR is blocked
-  #             until this is fixed, whatever the PR touches.
+  #             until this is fixed, whatever the PR touches. The issue names
+  #             the legs that did not pass. When the only such legs are ones a
+  #             PR never runs (the nightly macOS leg), it says so instead of
+  #             claiming PRs are blocked.
   #   WARNING — a REMOVE BY deadline lands within the gate's 14-day runway. The
   #             gate prints that warning only on PR runs, so when no PR runs
   #             (main was untouched 2026-09-11 → 09-23) the runway elapses
   #             unseen and the first anyone hears of it is a red gate.
   #
+  # A leg GitHub never assigned a runner to is not reported while
+  # rerun-unstarted.yml still has an attempt left: nothing ran, so there is
+  # nothing to say about main (2026-12-10 opened "main is RED" for exactly that).
+  #
   # The issue CLOSES ITSELF when both clear. nightly-audit's issue (#610) only
   # ever gained comments — 10 of them, while the fix sat undone — so an open
   # issue here must always mean "main is broken right now", never history.
+  #
+  # What to say is decided in scripts/main-health-report.cjs; its test also
+  # runs the script below against a stand-in for the GitHub API.
   # ─────────────────────────────────────────────────────────────────────
   main-health:
     name: main health report
@@ -1839,6 +1849,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      # Read this run's own jobs, to name the legs that did not pass.
+      actions: read
       contents: read
       issues: write
     steps:
@@ -1857,56 +1869,56 @@ jobs:
           script: |
             const path = require('path');
             const { scanRepo } = require(path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'check-remove-by.cjs'));
+            const { buildReport } = require(path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'main-health-report.cjs'));
             const { today, expired, dueSoon } = scanRepo(process.env.GITHUB_WORKSPACE);
-            const blocking = expired.filter((e) => !e.allowlisted);
-            const red = process.env.VALIDATE_RESULT !== 'success';
+            const validateResult = process.env.VALIDATE_RESULT;
+            const attempt = Number(process.env.GITHUB_RUN_ATTEMPT) || 1;
             const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
             const LABEL = 'main-health';
+
+            // Which legs did not pass, and whether each ever got a runner. If the
+            // list cannot be read the report still goes out, without the leg names.
+            let jobs = [];
+            if (validateResult !== 'success') {
+              try {
+                const listed = await github.paginate('GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}/jobs', {
+                  ...context.repo, run_id: context.runId, attempt_number: attempt, per_page: 100,
+                });
+                jobs = Array.isArray(listed) ? listed : [];
+              } catch (e) {
+                core.warning(`could not list this run's jobs (${e.message}); reporting without the leg names`);
+              }
+            }
+
+            const report = buildReport({ validateResult, jobs, attempt, expired, dueSoon, today, runUrl });
+            if (report.action === 'wait') {
+              core.notice(report.body);
+              return;
+            }
 
             const { data: open } = await github.rest.issues.listForRepo({
               ...context.repo, state: 'open', labels: LABEL, per_page: 10,
             });
             const issue = open[0];
 
-            if (!red && dueSoon.length === 0) {
+            if (report.action === 'close') {
               if (issue) {
-                await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number,
-                  body: `Resolved on ${today}: scheduled Validate is green on main and no REMOVE BY deadline is within the runway. ${runUrl}` });
+                await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: report.body });
                 await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed', state_reason: 'completed' });
                 core.info(`Closed #${issue.number}`);
               }
               return;
             }
 
-            const lines = [];
-            if (red) {
-              lines.push(`## RED: Validate fails on main (${process.env.VALIDATE_RESULT})`,
-                'Every PR is blocked until main is fixed, whatever it touches. Failing legs are in the run:', runUrl, '');
-              if (blocking.length) {
-                lines.push('Expired REMOVE BY markers (Repo guards):');
-                for (const e of blocking) lines.push(`- \`${e.rel}:${e.lineNo}\` due ${e.date}`);
-                lines.push('');
-              }
-            }
-            if (dueSoon.length) {
-              lines.push('## Due soon: REMOVE BY deadlines inside the 14-day runway',
-                'Each one turns Repo guards red for EVERY PR on its date. Delete the code, or move the date with a written reason.', '');
-              for (const e of dueSoon.sort((a, b) => a.date.localeCompare(b.date))) lines.push(`- \`${e.rel}:${e.lineNo}\` due **${e.date}**`);
-            }
-            const body = lines.join('\n');
-            const title = red
-              ? `main is RED: required Validate fails on main (${today})`
-              : `main health: ${dueSoon.length} REMOVE BY deadline(s) due within 14 days`;
-
             if (issue) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `Scheduled check ${today}:\n\n${body}` });
-              if (issue.title !== title) await github.rest.issues.update({ ...context.repo, issue_number: issue.number, title });
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `Scheduled check ${today}:\n\n${report.body}` });
+              if (issue.title !== report.title) await github.rest.issues.update({ ...context.repo, issue_number: issue.number, title: report.title });
               core.info(`Updated #${issue.number}`);
             } else {
-              const { data } = await github.rest.issues.create({ ...context.repo, title, body, labels: [LABEL] });
+              const { data } = await github.rest.issues.create({ ...context.repo, title: report.title, body: report.body, labels: [LABEL] });
               core.info(`Opened #${data.number}`);
             }
-            if (red) core.setFailed('main is red; see the main-health issue');
+            if (report.fail) core.setFailed('main is red; see the main-health issue');
 
   # ── Cross-platform validation ──
   # Moved to .github/workflows/hermetic.yml (the "Hermetic Fresh-Clone" gate).

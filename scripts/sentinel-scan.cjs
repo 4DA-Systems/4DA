@@ -28,6 +28,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execSync, execFileSync } = require("child_process");
+const { failedLegs, SCHEDULE_ONLY } = require("./main-health-report.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const OPS_STATE = path.join(ROOT, ".claude", "wisdom", "ops-state.json");
@@ -802,6 +803,8 @@ function classifyMergeGateHealth({
   blockingExpired = [],
   dueSoon = [],
   scheduledValidate = null,
+  scheduledValidateLegs = null,
+  scheduledValidateRunId = null,
   nightlyAudit = null,
   hermeticMain = null,
   stalePrs = null,
@@ -826,11 +829,34 @@ function classifyMergeGateHealth({
     });
   }
   if (scheduledValidate === "failure") {
-    out.push({
-      severity: "critical",
-      message: "Validate fails on main itself (latest scheduled run) — every PR is blocked until main is fixed",
-      detail: "gh run list --workflow validate.yml --event schedule -L 1",
-    });
+    // Which legs did not pass decides what a red scheduled run means. On
+    // 2026-12-10 GitHub assigned no runner to the nightly macOS leg, nothing
+    // ran, and this line told every session "every PR is blocked" for 13 hours.
+    // Pull requests never run that leg. Legs that could not be read (gh
+    // offline) keep the loud reading: unknown detail must not soften a red run.
+    const legs = scheduledValidateLegs || [];
+    const names = legs.map((l) => l.name).join(", ");
+    const list = "gh run list --workflow validate.yml --event schedule -L 1";
+    const rerun = `gh run rerun ${scheduledValidateRunId || "<run id>"} --failed`;
+    if (legs.length > 0 && legs.every((l) => l.neverStarted)) {
+      out.push({
+        severity: "warning",
+        message: `Scheduled Validate on main: GitHub assigned no runner to ${names}. Nothing ran, so main is not known red; run it again`,
+        detail: `${rerun} (rerun-unstarted.yml does this twice by itself) · ${list}`,
+      });
+    } else if (legs.length > 0 && legs.every((l) => SCHEDULE_ONLY.has(l.name))) {
+      out.push({
+        severity: "warning",
+        message: `A scheduled-only Validate leg fails on main (${names}). PRs do not run it and are not blocked; main is unproven on that platform`,
+        detail: list,
+      });
+    } else {
+      out.push({
+        severity: "critical",
+        message: "Validate fails on main itself (latest scheduled run) — every PR is blocked until main is fixed",
+        detail: names ? `${list}\nlegs that did not pass: ${names}` : list,
+      });
+    }
   }
   if (nightlyAudit === "failure") {
     out.push({
@@ -902,6 +928,38 @@ function latestConclusion(workflow, extraArgs = "") {
   }
 }
 
+/// The latest COMPLETED scheduled Validate run on main: its conclusion and, when
+/// it failed, the legs that did not pass. `legs` is null when they cannot be
+/// read; a green run costs one gh call, as before.
+function latestScheduledValidate() {
+  const unknown = { conclusion: null, runId: null, legs: null };
+  const listed = safeExec(
+    "gh run list --workflow validate.yml --event schedule --branch main --status completed -L 1 --json conclusion,databaseId",
+    { timeout: 15000 }
+  );
+  if (!listed.ok || listed.timedOut) return unknown;
+  let run;
+  try {
+    run = JSON.parse(listed.output)[0];
+  } catch {
+    return unknown;
+  }
+  if (!run || !run.conclusion) return unknown;
+  const known = { conclusion: run.conclusion, runId: run.databaseId || null, legs: null };
+  if (run.conclusion !== "failure" || !run.databaseId) return known;
+  // The jobs of the run's latest attempt (the API's default), with runner and steps.
+  const jobs = safeExec(`gh api "repos/{owner}/{repo}/actions/runs/${run.databaseId}/jobs?per_page=100"`, {
+    timeout: 15000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (!jobs.ok || jobs.timedOut) return known;
+  try {
+    return { ...known, legs: failedLegs(JSON.parse(jobs.output).jobs) };
+  } catch {
+    return known;
+  }
+}
+
 function checkMergeGateHealth() {
   let blockingExpired = [];
   let dueSoon = [];
@@ -912,10 +970,13 @@ function checkMergeGateHealth() {
   } catch {
     // Unreadable tree or a broken gate script: unknown, not healthy and not red.
   }
+  const scheduled = latestScheduledValidate();
   const findings = classifyMergeGateHealth({
     blockingExpired,
     dueSoon,
-    scheduledValidate: latestConclusion("validate.yml", "--event schedule --branch main"),
+    scheduledValidate: scheduled.conclusion,
+    scheduledValidateLegs: scheduled.legs,
+    scheduledValidateRunId: scheduled.runId,
     nightlyAudit: latestConclusion("nightly-audit.yml", "--branch main"),
     hermeticMain: latestConclusion("hermetic.yml", "--branch main"),
     stalePrs: stalePullRequests(),

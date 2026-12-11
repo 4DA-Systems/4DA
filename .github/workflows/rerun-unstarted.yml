@@ -1,0 +1,72 @@
+name: Rerun jobs that never started
+
+# A hosted job sometimes never gets a runner. GitHub gives up after about 15
+# minutes ("The job was not acquired by Runner of type hosted even after
+# multiple attempts") and cancels it, with no runner and no step, and the whole
+# Validate run then reads as failed although nothing in the repository failed.
+# In practice it is the macOS leg of the scheduled run: on 2026-12-10 that
+# turned the nightly red and opened a "main is RED" issue, and a person had to
+# notice and run the job again (it passed at once).
+#
+# This runs such a Validate run again by itself, at most twice. It acts only
+# when EVERY job that did not succeed never started (cancelled, no runner, no
+# step). "Validate Success" and "main health report" are set aside first: they
+# only report on the other jobs and fail whenever one of those did not succeed.
+# A job that ran any step and failed is a real failure and is left for a person,
+# and so is a run that was cancelled as a whole (a newer push to the same pull
+# request, or a person): its conclusion is "cancelled", not "failure".
+#
+# Merge-queue runs are left alone. By the time one has failed, the queue has
+# removed the pull request and deleted the branch the run was testing, so there
+# is nothing to run again: put the pull request back in the queue instead.
+#
+# It reads the run's jobs through the API and checks nothing out, so a pull
+# request cannot change what it does. scripts/main-health-report.cjs holds the
+# same rule for the scheduled run's issue (it waits while this still has an
+# attempt left), and its test fails if the job names or the attempt limit here
+# drift from it. The same workflow runs in 4DA-Systems/4da-mcp-server.
+
+on:
+  workflow_run:
+    workflows: [Validate]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    name: Rerun a run whose only failures never got a runner
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event != 'merge_group' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Rerun when every job that did not succeed never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          # One line per job that did not succeed: "<conclusion> <runner id> <number of steps> <name>".
+          jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.conclusion) \(.runner_id // 0) \(.steps | length) \(.name)"')
+          # The two jobs that only report on the others say nothing about what failed.
+          legs=$(printf '%s\n' "$jobs" | grep -Ev ' (Validate Success|main health report)$' || true)
+          if [ -z "$legs" ]; then
+            echo "Run $RUN_ID (attempt $ATTEMPT) failed, but no job besides the reporting ones reads as failed: left alone."
+            exit 0
+          fi
+          echo "$legs"
+          # Anything other than "cancelled, no runner, no step" is a real failure.
+          started=$(printf '%s\n' "$legs" | grep -Ev '^cancelled 0 0 ' || true)
+          if [ -n "$started" ]; then
+            echo "Run $RUN_ID (attempt $ATTEMPT) has a job that ran and did not succeed: left for a person."
+            exit 0
+          fi
+          echo "Every job that did not succeed in run $RUN_ID (attempt $ATTEMPT) never got a runner: running those jobs again."
+          gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
