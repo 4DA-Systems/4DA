@@ -657,7 +657,7 @@ jobs:
       # option (0.19 accepts only the old form, 0.20 only the new), so this
       # job's invocation is valid on exactly one line of releases.
       - name: Install cargo-audit + cargo-deny (prebuilt)
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-audit,cargo-deny@0.20.2
 
@@ -1176,7 +1176,7 @@ jobs:
 
       - name: Install cargo-audit + cargo-deny (prebuilt)
         if: matrix.label == 'default'
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-audit,cargo-deny
 
@@ -1229,7 +1229,7 @@ jobs:
       # hundreds of times. Hermetic mirrors a contributor's `cargo test`.
       - name: Install cargo-nextest (prebuilt)
         if: github.event_name != 'pull_request'
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-nextest
 
@@ -1604,7 +1604,7 @@ jobs:
         run: node scripts/fetch-ocr-models.cjs
 
       - name: Install cargo-nextest (prebuilt)
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-nextest
 
@@ -1704,7 +1704,7 @@ jobs:
         run: node scripts/fetch-ocr-models.cjs
 
       - name: Install cargo-nextest (prebuilt)
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-nextest
 
