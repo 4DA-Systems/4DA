@@ -16,8 +16,8 @@
     "test:lease": "node scripts/test-lease.mjs"
   },
   "dependencies": {
-    "@noble/ed25519": "^3.2.0",
-    "stripe": "^23.2.0"
+    "@noble/ed25519": "^3.3.0",
+    "stripe": "^23.3.0"
   },
   "devDependencies": {
     "@11ty/eleventy": "3",
