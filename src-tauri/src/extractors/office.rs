@@ -379,6 +379,67 @@ mod tests {
         assert_eq!(cell_to_string(&cell), "Hello World");
     }
 
+    /// An error cell keeps a visible marker in the extracted text: it is never
+    /// dropped and never passed off as the cell's value.
+    #[test]
+    fn test_cell_to_string_error() {
+        use calamine::{CellErrorType, Data};
+        assert_eq!(
+            cell_to_string(&Data::Error(CellErrorType::Div0)),
+            "#ERR:Div0"
+        );
+        assert_eq!(cell_to_string(&Data::Error(CellErrorType::NA)), "#ERR:NA");
+    }
+
+    /// The same through the real reader: a workbook whose sheet holds a
+    /// `#DIV/0!` cell (`t="e"`) between two ordinary cells.
+    #[test]
+    fn xlsx_error_cell_is_extracted_as_a_marked_error() {
+        const PARTS: [(&str, &str); 5] = [
+            (
+                "[Content_Types].xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#,
+            ),
+            (
+                "_rels/.rels",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#,
+            ),
+            (
+                "xl/workbook.xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Ratios" sheetId="1" r:id="rId1"/></sheets></workbook>"#,
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#,
+            ),
+            (
+                "xl/worksheets/sheet1.xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>margin</t></is></c><c r="B1" t="e"><f>1/0</f><v>#DIV/0!</v></c><c r="C1"><v>42</v></c></row></sheetData></worksheet>"#,
+            ),
+        ];
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("errors.xlsx");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).expect("create xlsx"));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for (name, body) in PARTS {
+            zip.start_file(name, options).expect("start part");
+            zip.write_all(body.as_bytes()).expect("write part");
+        }
+        zip.finish().expect("finish xlsx");
+
+        let doc = OfficeExtractor::new()
+            .extract(&path)
+            .expect("a workbook with an error cell still extracts");
+
+        assert_eq!(doc.source_type, "xlsx");
+        assert!(
+            doc.text.contains("margin | #ERR:Div0 | 42"),
+            "the error cell must stay in its row, marked: {}",
+            doc.text
+        );
+    }
+
     // ================================================================
     // Decompression-bomb guards
     //
