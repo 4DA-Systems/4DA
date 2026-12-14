@@ -401,40 +401,6 @@ permalink: "/framework.html"
     .fw-compare-arch { color: #22C55E !important; }
     .fw-compare-policy { color: #EF4444 !important; }
 
-    /* Compound timeline */
-    .fw-timeline {
-      margin: 24px 0 32px;
-      padding-left: 24px;
-      border-left: 2px solid #2A2A2A;
-    }
-    .fw-timeline-item {
-      position: relative;
-      padding: 0 0 24px 20px;
-    }
-    .fw-timeline-item:last-child { padding-bottom: 0; }
-    .fw-timeline-item::before {
-      content: '';
-      position: absolute;
-      left: -29px;
-      top: 6px;
-      width: 10px;
-      height: 10px;
-      background: #D4AF37;
-      border-radius: 50%;
-      border: 2px solid #0A0A0A;
-    }
-    .fw-timeline-label {
-      font-size: 13px;
-      font-weight: 600;
-      color: #D4AF37;
-      margin-bottom: 4px;
-    }
-    .fw-timeline-text {
-      font-size: 14px;
-      color: #C0C0C0;
-      line-height: 1.6;
-    }
-
     /* Blockquote / closing */
     .fw-closing {
       border-top: 1px solid #2A2A2A;
@@ -587,17 +553,19 @@ permalink: "/framework.html"
   <div class="fw-hero">
     <h1>The 4DA Framework</h1>
     <p class="subtitle">A Philosophy for Private Developer Intelligence</p>
-    <p class="meta">Version 1.0.0 &middot; 4DA Systems Pty Ltd &middot; March 2026</p>
+    <p class="meta">Version 1.1.0 &middot; 4DA Systems Pty Ltd &middot; March 2026 &middot; revised 15 December 2026</p>
   </div>
 
   <div class="fw-container">
 
     <div class="fw-abstract">
-      4DA (4 Dimensional Autonomy) is not a feed reader, a notification aggregator, or a recommendation engine. It is a framework for sovereign developer intelligence &mdash; a system where content is scored, filtered, and surfaced by a machine that works exclusively for its operator, on its operator's hardware, with no 4DA server in the path &mdash; beyond the package names and versions its dependency checks send to OSV.dev and the package registries, data leaves only to a cloud provider the operator explicitly configures with their own key.
+      4DA (4 Dimensional Autonomy) knows every dependency on your machine and tells you &mdash; and your coding agent &mdash; what changed and exactly what to run. Privately, locally. It runs on its operator's hardware, and 4DA runs no server that receives your projects or your results. Everything that leaves the machine is listed in <a href="https://github.com/4DA-Systems/4DA/blob/main/NETWORK.md">NETWORK.md</a>; the main items are package names for registry release checks, plain requests for public data, and what the operator sends to a model provider they set up with their own key.
       <br><br>
-      This document formalises the three pillars of the 4DA framework: the <strong>PASIFA scoring philosophy</strong>, the <strong>Authority Stack governance model</strong>, and the <strong>Autonomous Operations System (AOS)</strong>. Together, they form a replicable methodology for building software that compounds knowledge privately.
+      This document formalises three methods behind the product: the <strong>PASIFA scoring philosophy</strong>, which decides what 4DA's optional news reading shows; the <strong>Authority Stack governance model</strong>; and the <strong>Autonomous Operations System (AOS)</strong>. Together, they form a replicable methodology for building private, locally run developer software. The dependency engine itself is described in <a href="/docs/how-it-works/">How it works</a>.
       <br><br>
       These ideas are published openly. We believe the strongest competitive position is to become the standard.
+      <br><br>
+      <strong>Revised 15 December 2026.</strong> This document was first published in March 2026, when 4DA was a news-filtering product. Two things changed. The product is now the dependency engine, and news reading is an optional extra that is off on a new install. And the section that argued a local system grows more valuable the longer it runs has been removed, with the sentences that leaned on it: we had no measurement behind that argument. <a href="/writing/retiring-a-claim-we-could-not-measure/">Why we retired the claim</a>.
     </div>
 
     <!-- Table of Contents -->
@@ -610,13 +578,14 @@ permalink: "/framework.html"
         <li><a href="#aos">AOS: The Autonomous Operations System</a></li>
         <li><a href="#triad">The Triad in Practice</a></li>
         <li><a href="#privacy">Privacy as Architecture, Not Policy</a></li>
-        <li><a href="#compound">The Compound Knowledge Thesis</a></li>
         <li><a href="#adoption">Principles for Adoption</a></li>
       </ol>
     </div>
 
     <!-- Section 1: The Problem -->
     <h2 id="noise">1. The Problem: Noise Is the Default</h2>
+
+    <p>This section and the next describe the problem PASIFA was built for: reading. In the product today that is the optional news reading ("interests"). Dependency findings do not go through PASIFA; they come from lockfiles matched against advisories.</p>
 
     <p>A working developer receives thousands of content signals per day &mdash; Hacker News posts, GitHub trending repos, RSS articles, Reddit threads, arXiv papers, security advisories, dependency updates. The existing tools for managing this flow all share the same flaw: they optimise for engagement, not relevance.</p>
 
@@ -634,7 +603,7 @@ permalink: "/framework.html"
 
     <p>The result: developers either consume too much (noise fatigue) or too little (miss critical signals). Both outcomes are expensive.</p>
 
-    <p>4DA's thesis is simple: <strong>a machine that knows your codebase, your tech stack, your recent work, and your declared interests can reject the vast majority of content &mdash; 93% measured across 9 developer personas &mdash; and show you only what matters, without ever sending your data anywhere.</strong></p>
+    <p>PASIFA's premise is simple: <strong>a machine that knows your codebase, your tech stack, your recent work, and your declared interests can reject the vast majority of content &mdash; 93% measured across 9 simulated developer personas &mdash; and show you only what matters, using only what is already on your machine.</strong></p>
 
     <p>This requires three innovations:</p>
     <ol>
@@ -651,7 +620,7 @@ permalink: "/framework.html"
     <p>PASIFA is not a machine learning model. It is a scoring philosophy: a structured methodology for determining whether a piece of content is relevant to a specific developer, using only information that exists locally on that developer's machine.</p>
 
     <h3>2.2 The Five Axes</h3>
-    <p>Every piece of content is evaluated across five independent axes. Each axis answers a different question about relevance.</p>
+    <p>Every piece of content is evaluated across five independent axes, four of which score today; the fifth is reserved. Each axis answers a different question about relevance.</p>
 
     <table>
       <thead>
@@ -684,7 +653,7 @@ permalink: "/framework.html"
       </tbody>
     </table>
 
-    <p>With 0&ndash;1 confirming axes, content is heavily penalised &mdash; the ceiling ensures it cannot reach the relevance threshold regardless of any single strong signal. This is the mechanism behind the measured rejection rate: 93% of incoming content filtered as noise, 98.9% of actual noise correctly rejected, across 9 test personas scored against a 245-item labeled corpus.</p>
+    <p>With 0&ndash;1 confirming axes, content is heavily penalised &mdash; the ceiling keeps it below the relevance threshold. Three kinds of single-axis match are exempt and can pass on their own: a strong match on one of your own packages, a security advisory confirmed against a dependency, and a breaking release of a runtime dependency. This is the mechanism behind the measured rejection rate: 93% of incoming content filtered as noise, 98.9% of actual noise correctly rejected, across 9 test personas scored against a 245-item labeled corpus.</p>
 
     <p><strong>Why this matters:</strong> Most recommendation systems optimise for recall (show more, miss less). PASIFA optimises for precision (show less, be right). A single false positive &mdash; irrelevant content surfaced to the user &mdash; erodes trust faster than ten correct recommendations build it.</p>
 
@@ -750,7 +719,7 @@ permalink: "/framework.html"
       <li><strong>Taste Embedding:</strong> A 384-dimensional vector representing the user's holistic preferences, computed as a weighted centroid of topic affinity embeddings. This enables semantic similarity scoring against the user's overall taste, not just individual topic matches.</li>
     </ol>
 
-    <p>All three mechanisms are local by design; no calibration data is ever transmitted externally. What cannot be replicated by cloning the code is the operator's data: the scored corpus, the decision records, and the configuration are personal and local.</p>
+    <p>All three mechanisms are local by design; no calibration data is ever transmitted externally.</p>
 
     <!-- Section 3: Authority Stack -->
     <h2 id="authority-stack">3. The Authority Stack</h2>
@@ -1070,7 +1039,7 @@ permalink: "/framework.html"
     <h2 id="privacy">6. Privacy as Architecture, Not Policy</h2>
 
     <p>Most software claims privacy through policy: "We don't sell your data." "We use encryption." "Read our privacy policy."</p>
-    <p>4DA claims privacy through architecture: <strong>your code and what 4DA learns from your projects cannot leave the machine without your explicit action.</strong> What does leave by default is small and listed in <a href="https://github.com/4DA-Systems/4DA/blob/main/NETWORK.md">NETWORK.md</a>: package names and versions for the dependency checks (OSV.dev and the package registries) and plain requests for public content from the news sources you enable.</p>
+    <p>4DA claims privacy through architecture: <strong>your code and what 4DA learns from your projects cannot leave the machine without your explicit action.</strong> What does leave by default is small and listed in <a href="https://github.com/4DA-Systems/4DA/blob/main/NETWORK.md">NETWORK.md</a>. From version 1.0.4, advisory matching sends nothing about your dependencies: the public OSV archive is downloaded and matched on your machine. Release checks send package names to the registries, never versions and never private names, and a switch in Settings turns them off. News sources are off on a new install; one you turn on is read with plain requests for public content.</p>
 
     <h3>6.1 How This Is Enforced</h3>
 
@@ -1084,7 +1053,7 @@ permalink: "/framework.html"
         <tr><td>Zero Telemetry</td><td>No analytics, no tracking, no phone-home, no error reporting to any external service.</td></tr>
         <tr><td>Secrets Scanning</td><td>23+ pattern detectors prevent API keys, credentials, private keys, PII from ever entering version control.</td></tr>
         <tr><td>Local Database</td><td>SQLite on the user's filesystem. No cloud sync unless explicitly enabled through encrypted Team Sync.</td></tr>
-        <tr><td>INV-004</td><td>"NO data leaves the machine without explicit user consent" &mdash; non-negotiable for what the context engine (ACE) learns from your projects; violation = critical bug. The package names and versions the dependency checks send are the product's disclosed default (NETWORK.md &sect;2c).</td></tr>
+        <tr><td>INV-004</td><td>"NO data leaves the machine without explicit user consent" &mdash; non-negotiable for what the context engine (ACE) learns from your projects; violation = critical bug. The package names the registry release checks send are the product's disclosed default, and Settings &rarr; Privacy &rarr; Registry lookups turns them off (NETWORK.md &sect;2c, &sect;2o).</td></tr>
         <tr><td>W-2</td><td>"Data that can leak will leak. Enforce by structure, not policy." &mdash; the architectural philosophy.</td></tr>
       </tbody>
     </table>
@@ -1107,51 +1076,8 @@ permalink: "/framework.html"
 
     <p>Architecture-based privacy is a one-way door. Once you build a system that works without exfiltrating data, you cannot "accidentally" add telemetry &mdash; it would violate the CSP, the invariants, the pre-commit hooks, and the CI pipeline simultaneously.</p>
 
-    <!-- Section 7: Compound Knowledge -->
-    <h2 id="compound">7. The Compound Knowledge Thesis</h2>
-
-    <p>The central thesis of 4DA is that <strong>a private intelligence system compounds knowledge in ways that cloud systems cannot.</strong></p>
-
-    <h3>7.1 Why Cloud Systems Plateau</h3>
-    <p>Cloud recommendation systems improve by aggregating data across users. This creates a cold-start problem (new users get generic recommendations) and a convergence problem (all users eventually see similar content). The system converges toward the average user, not the individual.</p>
-
-    <h3>7.2 Why Local Systems Compound</h3>
-    <p>A local system accumulates what a cloud system never holds for you: a scored corpus grounded in your codebase, a record of your decisions, and a configuration shaped to your stack.</p>
-    <p>This accumulation compounds:</p>
-
-    <div class="fw-timeline">
-      <div class="fw-timeline-item">
-        <div class="fw-timeline-label">Month 1</div>
-        <div class="fw-timeline-text">The system knows your declared interests</div>
-      </div>
-      <div class="fw-timeline-item">
-        <div class="fw-timeline-label">Month 3</div>
-        <div class="fw-timeline-text">The corpus spans whole narratives &mdash; connected items, watch history, gaps identified and closed</div>
-      </div>
-      <div class="fw-timeline-item">
-        <div class="fw-timeline-label">Month 6</div>
-        <div class="fw-timeline-text">Half a year of scored coverage, decision records, and configuration shaped to your stack</div>
-      </div>
-      <div class="fw-timeline-item">
-        <div class="fw-timeline-label">Month 12</div>
-        <div class="fw-timeline-text">Engine updates have re-judged the full corpus &mdash; yesterday's noise reclassified as today's signal</div>
-      </div>
-    </div>
-
-    <p>A competitor who clones the code gets the algorithm, not your data: the scored corpus, the decision records, and the configuration are personal and local. A cloud competitor who aggregates across users gets breadth but not depth. The advantage is personal and non-transferable.</p>
-
-    <h3>7.3 The Network Extension</h3>
-    <p>The compound thesis extends to teams through encrypted metadata sharing:</p>
-    <ul>
-      <li>Each node (4DA instance) develops deep individual intelligence</li>
-      <li>Metadata (not raw data) can be shared through encrypted relays</li>
-      <li>Each node interprets shared metadata through its own local context</li>
-      <li>The network becomes collectively smarter without any node sacrificing sovereignty</li>
-    </ul>
-    <p>This is the "dumb relay, smart clients" architecture: the relay server sees only encrypted blobs. Intelligence is distributed. No single point of failure. No single point of surveillance.</p>
-
-    <!-- Section 8: Adoption -->
-    <h2 id="adoption">8. Principles for Adoption</h2>
+    <!-- Section 7: Adoption -->
+    <h2 id="adoption">7. Principles for Adoption</h2>
 
     <p>The 4DA Framework is published openly. These principles guide adoption:</p>
 
@@ -1160,9 +1086,7 @@ permalink: "/framework.html"
       <li><strong>Score, don't rank.</strong> Relevance is multi-dimensional. A single sorted list destroys the information that multiple axes provide. Show the user WHY something is relevant, not just THAT it is.</li>
       <li><strong>Gate, don't threshold.</strong> A simple score threshold allows single-axis flukes. A confirmation gate requires independent agreement. This is the difference between a heuristic and a methodology.</li>
       <li><strong>Govern, don't document.</strong> Documentation describes. Governance constrains. An invariant is not a "best practice" &mdash; it is a structural guarantee with a violation protocol.</li>
-      <li><strong>Measure, don't assume.</strong> System health is not "it works" or "it doesn't." It is a score with components. When the score drops, the components tell you why.</li>
-      <li><strong>Compound, don't aggregate.</strong> Individual depth beats collective breadth for personal relevance. Build systems that deepen for one user, not systems that average across many.</li>
-    </ol>
+      <li><strong>Measure, don't assume.</strong> System health is not "it works" or "it doesn't." It is a score with components. When the score drops, the components tell you why.</li>    </ol>
 
     <h3>For Organisations</h3>
     <ol>
@@ -1173,7 +1097,7 @@ permalink: "/framework.html"
     </ol>
 
     <h3>For the Industry</h3>
-    <p>If these ideas become the standard &mdash; if PASIFA-style multi-axis scoring, Authority Stack governance, and AOS operational frameworks become expected &mdash; then every tool that adopts them validates the approach. The industry moves toward privacy-first, structurally-governed, compound-knowledge systems.</p>
+    <p>If these ideas become the standard &mdash; if PASIFA-style multi-axis scoring, Authority Stack governance, and AOS operational frameworks become expected &mdash; then every tool that adopts them validates the approach. The industry moves toward privacy-first, structurally-governed systems.</p>
     <p>That is the outcome we are building toward.</p>
 
     <!-- Glossary -->
@@ -1188,9 +1112,7 @@ permalink: "/framework.html"
         <tr><td>ACE</td><td>Autonomous Context Engine &mdash; zero-config local project scanner</td></tr>
         <tr><td>AOS</td><td>Autonomous Operations System &mdash; operational health framework</td></tr>
         <tr><td>Authority Stack</td><td>Hierarchical governance: Invariants &gt; Wisdom &gt; Decisions &gt; Failure Modes</td></tr>
-        <tr><td>Confirmation Gate</td><td>Requirement for 2+ independent axes to confirm relevance</td></tr>
-        <tr><td>Compound Knowledge</td><td>Intelligence that deepens for a specific user over time</td></tr>
-        <tr><td>PASIFA</td><td>Privacy-Aware Semantic Intelligence Framework for Analysis</td></tr>
+        <tr><td>Confirmation Gate</td><td>Requirement for 2+ independent axes to confirm relevance</td></tr>        <tr><td>PASIFA</td><td>Privacy-Aware Semantic Intelligence Framework for Analysis</td></tr>
         <tr><td>Sovereignty Score</td><td>0&ndash;100 health metric computed from 10 weighted components</td></tr>
         <tr><td>Taste Embedding</td><td>384-dim vector representing a user's holistic preferences</td></tr>
         <tr><td>Zero Zone</td><td>Structural impossibility that admits no override</td></tr>
@@ -1202,16 +1124,16 @@ permalink: "/framework.html"
     <p>The reference implementation of the 4DA Framework is the 4DA application itself:</p>
     <ul>
       <li><strong>Source code:</strong> Available under FSL-1.1-Apache-2.0 license</li>
-      <li><strong>Scoring pipeline:</strong> <code>src-tauri/src/scoring/</code> (14 modules, ~9,200 lines of Rust)</li>
+      <li><strong>Scoring pipeline:</strong> <code>src-tauri/src/scoring/</code></li>
       <li><strong>Authority Stack:</strong> <code>.ai/</code> directory (WISDOM.md, INVARIANTS.md, DECISIONS.md, FAILURE_MODES.md)</li>
-      <li><strong>AOS:</strong> <code>.ai/OPS.md</code> + <code>scripts/</code> (21 validation and operational scripts)</li>
+      <li><strong>AOS:</strong> the validation and operational scripts in <code>scripts/</code></li>
       <li><strong>Website:</strong> <a href="https://4da.ai">4da.ai</a></li>
     </ul>
 
     <!-- Closing -->
     <div class="fw-closing">
       <p class="fw-closing-quote">The strongest competitive position is not to have the best code. It is to define the standard that everyone else builds toward.</p>
-      <p class="fw-closing-attribution">Published by 4DA Systems Pty Ltd (ACN 696 078 841). March 2026.</p>
+      <p class="fw-closing-attribution">Published by 4DA Systems Pty Ltd (ACN 696 078 841). March 2026; revised 15 December 2026.</p>
     </div>
   </div>
 

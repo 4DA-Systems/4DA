@@ -48,26 +48,28 @@ export function OverviewSection() {
     <div className="space-y-3">
       <SectionHeading>The 4DA Framework</SectionHeading>
       <Paragraph>
-        4DA is a framework for <Highlight>sovereign developer intelligence</Highlight> — a system
-        where content is scored, filtered, and surfaced by a machine that works exclusively for its
-        operator, on its operator's hardware. There is no 4DA server: your indexed content, scores,
-        and decisions never leave your machine unless you choose to use a cloud model with your own key.
+        4DA knows every dependency on your machine and tells you — and your coding agent — what
+        changed and exactly what to run. Privately, locally. It runs on{' '}
+        <Highlight>its operator's hardware</Highlight>, and 4DA runs no server that receives your
+        projects or your results.
       </Paragraph>
       <Paragraph>
-        Three pillars form the foundation: the <Highlight>PASIFA scoring philosophy</Highlight>,
-        the <Highlight>Authority Stack governance model</Highlight>, and the{' '}
+        This page describes three methods behind it: the <Highlight>PASIFA scoring philosophy</Highlight>,
+        which decides what the optional news reading shows; the{' '}
+        <Highlight>Authority Stack governance model</Highlight>; and the{' '}
         <Highlight>Autonomous Operations System (AOS)</Highlight>.
       </Paragraph>
       <Card>
-        <p className="text-xs text-text-muted uppercase tracking-wider mb-3 font-medium">The Problem</p>
+        <p className="text-xs text-text-muted uppercase tracking-wider mb-3 font-medium">The Problem PASIFA Solves</p>
         <Paragraph>
           Developers receive thousands of content signals per day. Existing tools optimise for
           engagement, not relevance. The result: noise fatigue or missed critical signals.
         </Paragraph>
         <Paragraph>
-          4DA's thesis: a machine that knows your codebase, your tech stack, your recent work, and
-          your declared interests can filter most content and show you only what matters —
-          all on your own machine, with no 4DA server in the loop. Tested at 93% rejection across 9 developer personas.
+          PASIFA's premise: a machine that knows your codebase, your tech stack, your recent work, and
+          your declared interests can filter most content and show you only what matters,
+          on your own machine. Tested at 93% rejection across 9 simulated developer personas.
+          Dependency findings do not go through it; they come from your lockfiles matched against advisories.
         </Paragraph>
       </Card>
       <Card>
@@ -221,15 +223,16 @@ export function PrivacySection() {
     <div className="space-y-3">
       <SectionHeading>Privacy as Architecture</SectionHeading>
       <Paragraph>
-        Network access is <Highlight>CSP-restricted</Highlight> to a fixed whitelist with no
-        4DA-owned endpoints, so your indexed data leaves only when you explicitly send it — for
-        example, to a cloud model you configured with your own key.
+        Network access is <Highlight>CSP-restricted</Highlight> to a fixed whitelist, so your
+        indexed data leaves only when you explicitly send it — for example, to a cloud model you
+        configured with your own key. The one 4DA-owned endpoint, 4da.ai, is contacted only for
+        paid licences.
       </Paragraph>
       <Card>
         <p className="text-xs text-text-muted uppercase tracking-wider mb-3 font-medium">Enforcement Layers</p>
         <div className="space-y-2">
           {[
-            { layer: 'CSP', mechanism: 'The interface cannot reach the network; every request goes through the local backend. No 4DA-owned endpoints.' },
+            { layer: 'CSP', mechanism: 'The interface cannot reach the network; every request goes through the local backend.' },
             { layer: 'Keychain', mechanism: 'API keys in the OS credential store, removed from settings.json once verified there. If the store is unavailable they stay in settings.json, readable only by your user account, and Settings says so.' },
             { layer: 'Zero Telemetry', mechanism: 'No analytics, tracking, or error reporting. Verified by audit.' },
             { layer: 'Secrets Scan', mechanism: '26 patterns in pre-commit hooks prevent credential leaks.' },
@@ -257,46 +260,6 @@ export function PrivacySection() {
           </div>
         </Card>
       </div>
-    </div>
-  );
-}
-
-export function CompoundSection() {
-  return (
-    <div className="space-y-3">
-      <SectionHeading>The Compound Knowledge Thesis</SectionHeading>
-      <Paragraph>
-        A private intelligence system compounds knowledge in ways cloud systems cannot.
-      </Paragraph>
-      <SubHeading>Why Local Systems Compound</SubHeading>
-      <Card>
-        <div className="space-y-2">
-          {[
-            { month: 'Month 1', state: 'System knows your declared interests and detected stack' },
-            { month: 'Month 3', state: 'The corpus spans whole narratives — connected items, watch history, gaps identified and closed' },
-            { month: 'Month 6', state: 'Half a year of scored coverage, decision records, and configuration shaped to your stack' },
-            { month: 'Month 12', state: "Engine updates have re-judged the full corpus — yesterday's noise reclassified as today's signal" },
-          ].map(({ month, state }) => (
-            <div key={month} className="flex items-center gap-3">
-              <span className="text-xs font-mono text-text-muted w-16 flex-shrink-0">{month}</span>
-              <div className="flex-1 h-px bg-border/50" />
-              <span className="text-sm text-text-secondary">{state}</span>
-            </div>
-          ))}
-        </div>
-      </Card>
-      <Paragraph>
-        A competitor who clones the code gets the algorithm, not your data: the scored corpus, the
-        decision records, and the configuration are personal and local. The advantage is{' '}
-        <Highlight>personal and non-transferable</Highlight>.
-      </Paragraph>
-      <SubHeading>The Network Extension</SubHeading>
-      <Card>
-        <p className="text-xs text-text-muted text-center">
-          "Dumb relay, smart clients" — the server is intentionally stupid. Each client
-          decrypts, interprets, and acts independently. Intelligence is distributed.
-        </p>
-      </Card>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // Tests for check-retired-claims.cjs (AD-030 enforcement).
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { isRetiredClaim, scanText } = require('./check-retired-claims.cjs');
+const { isRetiredClaim, isScanned, scanText } = require('./check-retired-claims.cjs');
 
 test('flags the canonical retired tagline', () => {
   assert.ok(isRetiredClaim('4DA reads the internet — and gets sharper every day.'));
@@ -59,6 +59,74 @@ test('allows code identifiers', () => {
 test('allows neutral uses of compound', () => {
   assert.ok(!isRetiredClaim('interest compounds annually in finance'));
   assert.ok(!isRetiredClaim('a compound sentence'));
+});
+
+test('flags the compound-knowledge family (public-surface sweep, 2026-12-15)', () => {
+  // The live strings: site/src/framework.njk, docs/philosophy/THE-4DA-FRAMEWORK.md, the in-app
+  // Framework page, and the Rust-on-Tauri post. Each had passed the gate for months.
+  assert.ok(isRetiredClaim('a replicable methodology for building software that compounds knowledge privately.'));
+  assert.ok(isRetiredClaim('<h2 id="compound">7. The Compound Knowledge Thesis</h2>'));
+  assert.ok(isRetiredClaim('a private intelligence system compounds knowledge in ways that cloud systems cannot.'));
+  assert.ok(isRetiredClaim('<h3>7.2 Why Local Systems Compound</h3>'));
+  assert.ok(isRetiredClaim('The compound thesis extends to teams through encrypted metadata sharing:'));
+  assert.ok(isRetiredClaim("<strong>Compound, don't aggregate.</strong> Individual depth beats collective breadth."));
+  assert.ok(isRetiredClaim('<strong>Compound, don’t aggregate.</strong>'));
+  assert.ok(isRetiredClaim('Build systems that deepen for one user, not systems that average across many.'));
+  assert.ok(isRetiredClaim('privacy-first, structurally-governed, compound-knowledge systems.'));
+  assert.ok(isRetiredClaim('<tr><td>Compound Knowledge</td><td>Intelligence that deepens for a specific user over time</td></tr>'));
+  assert.ok(isRetiredClaim("{ id: 'compound', labelKey: 'Compound Knowledge' },"));
+  assert.ok(isRetiredClaim('silently dropped user feedback writes, starving the learning pipeline that is the entire product.'));
+  // Close variants of the same promise.
+  assert.ok(isRetiredClaim('4DA is compounding your knowledge of the ecosystem.'));
+  assert.ok(isRetiredClaim('Your knowledge compounds with every scan.'));
+  assert.ok(isRetiredClaim('Knowledge that compounds, privately.'));
+  assert.ok(isRetiredClaim('Intelligence that deepens the longer you use it.'));
+  assert.ok(isRetiredClaim('An understanding of your stack that deepens with use.'));
+  assert.ok(isRetiredClaim('The engine deepens for you over time.'));
+  assert.ok(isRetiredClaim('The learning loop is the whole product.'));
+  assert.ok(isRetiredClaim('the learning engine is the product'));
+});
+
+test('allows innocent text near the compound-knowledge family', () => {
+  // Finance and course copy: "compound" about money, never about what 4DA knows.
+  assert.ok(!isRetiredClaim('Reinvest early: compound interest does the rest.'));
+  assert.ok(!isRetiredClaim('Three streams with compounding returns beat one large one.'));
+  // "knowledge" without the promise.
+  assert.ok(!isRetiredClaim('Search the knowledge base before opening a ticket.'));
+  assert.ok(!isRetiredClaim('Knowledge Gaps lists dependencies you have not read about.'));
+  assert.ok(!isRetiredClaim('compound queries against the knowledge base are not supported'));
+  // Sentences the framework page keeps, about decisions and trust rather than a promise.
+  assert.ok(!isRetiredClaim('<div class="fw-card-title">Consequences Compound</div>'));
+  assert.ok(!isRetiredClaim('Dead code accumulates. Decision debt compounds.'));
+  assert.ok(!isRetiredClaim('At scale, this asymmetry compounds into either trust or distrust.'));
+  // The reworded sentences that replaced the retired ones.
+  assert.ok(!isRetiredClaim('our worst single bug class was an argument-name mismatch that silently dropped user feedback writes.'));
+  assert.ok(!isRetiredClaim('a replicable methodology for building private, locally run developer software.'));
+  assert.ok(!isRetiredClaim('the section that argued a local system grows more valuable the longer it runs has been removed'));
+  assert.ok(!isRetiredClaim('What the team learned stays written down instead of evaporating between sprints.'));
+  // Nearby words that are not the family.
+  assert.ok(!isRetiredClaim('the stale multiplier deepens for superseded releases'));
+  assert.ok(!isRetiredClaim('fn stale_multiplier_deepens_for_superseded_releases() {'));
+  assert.ok(!isRetiredClaim('A machine learning pipeline scores the embeddings.'));
+  assert.ok(!isRetiredClaim('Learning Opportunities'));
+});
+
+test('STREETS course pages are outside the gate; the framework page and the app are inside it', () => {
+  // The course uses "compound" about income streams in 13 languages; it is excluded by path, so
+  // even a sentence the patterns would match there is never read.
+  assert.ok(!isScanned('site/src/streets/stacking-streams.md'));
+  assert.ok(!isScanned('site/src/streets/de/stacking-streams.md'));
+  assert.ok(!isScanned('docs/streets/module-7.md'));
+  assert.ok(!isScanned('streets-course/README.md'));
+  // The surfaces this family lived on are read.
+  assert.ok(isScanned('site/src/framework.njk'));
+  assert.ok(isScanned('site/src/writing/rust-on-tauri-at-production-scale.njk'));
+  assert.ok(isScanned('docs/philosophy/THE-4DA-FRAMEWORK.md'));
+  assert.ok(isScanned('src/components/framework/FrameworkSections.tsx'));
+  assert.ok(isScanned('README.md'));
+  // The historical record and the gate's own tests are not.
+  assert.ok(!isScanned('site/src/writing/retiring-a-claim-we-could-not-measure.njk'));
+  assert.ok(!isScanned('scripts/check-retired-claims.test.cjs'));
 });
 
 test('scanText honours the retired-ok escape hatch', () => {

@@ -11,11 +11,10 @@ import {
   AuthoritySection,
   AosSection,
   PrivacySection,
-  CompoundSection,
 } from './framework/FrameworkSections';
 import { GeometryShowcase } from './geometry/GeometryShowcase';
 
-type Section = 'overview' | 'pasifa' | 'authority' | 'aos' | 'privacy' | 'compound' | 'geometry';
+type Section = 'overview' | 'pasifa' | 'authority' | 'aos' | 'privacy' | 'geometry';
 
 const SECTIONS: Array<{ id: Section; labelKey: string }> = [
   { id: 'overview', labelKey: 'Overview' },
@@ -23,7 +22,6 @@ const SECTIONS: Array<{ id: Section; labelKey: string }> = [
   { id: 'authority', labelKey: 'Authority Stack' },
   { id: 'aos', labelKey: 'Operations (AOS)' },
   { id: 'privacy', labelKey: 'Privacy Architecture' },
-  { id: 'compound', labelKey: 'Compound Knowledge' },
   { id: 'geometry', labelKey: 'Platonic Architecture' },
 ];
 
@@ -42,7 +40,6 @@ export const FrameworkPage = memo(function FrameworkPage({ onClose }: FrameworkP
       case 'authority': return <AuthoritySection />;
       case 'aos': return <AosSection />;
       case 'privacy': return <PrivacySection />;
-      case 'compound': return <CompoundSection />;
       case 'geometry': return <GeometryShowcase />;
     }
   };

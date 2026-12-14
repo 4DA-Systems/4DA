@@ -27,7 +27,7 @@ INVARIANTS.md          ← Non-negotiable constraints (highest authority)
 Once a decision is recorded in `DECISIONS.md` with status ACCEPTED, it is settled. Anyone (human or AI) proposing to revisit it must first read the original context, alternatives considered, and consequences accepted. Most re-litigation dies here — the answer already exists.
 
 ### 2. Builds Institutional Memory
-Every bug fix becomes an antibody in `FAILURE_MODES.md`. Every hard-won lesson becomes a principle in `WISDOM.md`. Every architectural choice is preserved in `DECISIONS.md`. Knowledge compounds instead of evaporating between sprints.
+Every bug fix becomes an antibody in `FAILURE_MODES.md`. Every hard-won lesson becomes a principle in `WISDOM.md`. Every architectural choice is preserved in `DECISIONS.md`. What the team learned stays written down instead of evaporating between sprints.
 
 ### 3. Constrains AI Assistants
 When you point an AI coding assistant (Claude, Copilot, Cursor, etc.) at your `.ai/` directory, it operates within your project's rules instead of generic best practices. Your invariants become its invariants. Your decisions become its precedents. This is the difference between an AI that helps and an AI that undermines your architecture.
