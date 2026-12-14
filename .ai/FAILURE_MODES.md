@@ -1457,3 +1457,32 @@ the marker and nothing else: `ok` writes it, damage removes it so the NEXT
 start runs the blocking check and its recovery, and a lock or an I/O error is
 no verdict. It never renames, restores or recreates a database the app has
 open ("The corrupt-database fallback quarantined on ANY error" above is why).
+
+---
+
+### One engine run held the scheduled task for six hours (2026-12-14)
+
+**Symptom.** The background refresh stopped for about six hours. Task
+Scheduler started `--engine-once` every 10 minutes and every start ended
+0x800710E0 ("an instance is already running"): one earlier run, suspended by
+another program and then starved of disk, was still alive.
+
+**Root cause.** Two missing limits. The task was registered with
+`schtasks /Create /SC MINUTE`, which has no flag for the run-time limit and
+leaves Task Scheduler's defaults: `ExecutionTimeLimit` 72 hours and
+`MultipleInstancesPolicy` `IgnoreNew`. And the engine cycle had no deadline
+of its own, so a run that fell behind kept starting new steps.
+
+**The rule.** A scheduled one-shot run has two limits, the soft one below
+the hard one. The engine asks its budget before each cycle step
+(`headless_budget::ENGINE_ONCE_BUDGET`, 20 minutes, monotonic clock, counted
+from process start): over budget, it skips the remaining steps, names them
+in a WARN and on the receipt, and exits through the clean-shutdown path. It
+never ends the process from a watchdog thread. The task is registered from an
+XML definition (`engine_scheduler_xml`) whose `ExecutionTimeLimit` is
+`TASK_TIME_LIMIT_MINUTES` (30), for the run that cannot reach a step
+boundary. A task an older build of the same executable registered gets the
+limit at the next desktop start, through `install` and its guards. Prove any
+change to the definition on a disabled throwaway task and read it back before
+it ships: Task Scheduler leaves defaults out of its export, so an absent
+`ExecutionTimeLimit` means 72 hours.

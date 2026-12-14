@@ -9,10 +9,18 @@
 //! Windows is implemented via `schtasks`. macOS (launchd) and Linux (systemd-user timers) return an
 //! honest "not yet supported" error rather than pretending to succeed — the doctrine is never to
 //! claim an action the system can't stand behind.
+//!
+//! The task is registered from an XML definition (`engine_scheduler_xml`) so that it carries a
+//! run-time limit: Task Scheduler ends a run that outlives [`TASK_TIME_LIMIT_MINUTES`].
 
 use std::path::Path;
 
 use serde::Serialize;
+
+#[path = "engine_scheduler_xml.rs"]
+mod xml;
+
+pub(crate) use xml::TASK_TIME_LIMIT_MINUTES;
 
 /// The scheduled-task name, shared by install/uninstall/status so they refer to the same task.
 pub(crate) const TASK_NAME: &str = "4DA Background Refresh";
@@ -138,26 +146,6 @@ For i = 0 To args.Count - 1\r\n\
 Next\r\n\
 WScript.Quit CreateObject(\"WScript.Shell\").Run(Trim(cmd), 0, True)\r\n";
 
-/// The scheduled task's "Task To Run".
-///
-/// Release `fourda.exe` is GUI-subsystem, so it runs directly. A debug build is console-subsystem:
-/// launched straight from Task Scheduler, conhost paints its console before `main` can hide it. The
-/// large debug binary loading from a busy disk kept that black window up for 25+ seconds, every 30
-/// minutes, over whatever the user was doing (Screenshot_3822, 2026-09-25). So a debug build goes
-/// through the `hidden_host` script and no window is ever created.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-fn task_run_command(exe: &Path, headless_arg: &str, hidden_host: Option<&Path>) -> String {
-    match hidden_host {
-        Some(vbs) => format!(
-            "wscript.exe //B //Nologo \"{}\" \"{}\" {}",
-            vbs.display(),
-            exe.display(),
-            headless_arg
-        ),
-        None => format!("\"{}\" {}", exe.display(), headless_arg),
-    }
-}
-
 /// Remove the background-refresh task. Succeeds (idempotently) if it does not exist.
 pub fn uninstall() -> Result<SchedulerStatus, String> {
     #[cfg(target_os = "windows")]
@@ -241,13 +229,61 @@ fn background_refresh_status_blocking() -> SchedulerStatus {
     status()
 }
 
+/// Give a task that an older build of this executable registered the current run-time limit.
+///
+/// Older builds registered with `schtasks /Create /SC MINUTE`, which leaves Task Scheduler's
+/// 72-hour default. Called once per desktop-app start, off the UI thread. It goes through
+/// [`install`], so every guard in [`check_install`] holds: a debug build never re-points another
+/// binary's task, and an instance under `FOURDA_DATA_DIR` changes nothing. Whatever it cannot
+/// read back with certainty it leaves alone (`xml::plan_limit_reconcile`).
+pub(crate) fn reconcile_time_limit() {
+    #[cfg(target_os = "windows")]
+    {
+        let Some(registered) = windows::registered_task() else {
+            return;
+        };
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let existing = status();
+        let plan = xml::plan_limit_reconcile(
+            &exe,
+            &existing.detail,
+            existing.interval_minutes,
+            &registered,
+        );
+        match plan {
+            xml::LimitReconcile::Leave(why) => {
+                tracing::debug!(target: "4da::scheduler", why, "Background-refresh task left as it is");
+            }
+            xml::LimitReconcile::Reinstall {
+                interval_minutes,
+                headless_arg,
+            } => match install(interval_minutes, &exe, headless_arg) {
+                Ok(_) => tracing::info!(
+                    target: "4da::scheduler",
+                    interval_minutes,
+                    limit_minutes = TASK_TIME_LIMIT_MINUTES,
+                    "Background-refresh task registered again with a run-time limit (it had the 72-hour default)"
+                ),
+                Err(e) => tracing::info!(
+                    target: "4da::scheduler",
+                    reason = %e,
+                    "Background-refresh task keeps its 72-hour run-time limit"
+                ),
+            },
+        }
+    }
+}
+
 // ============================================================================
 // Windows implementation (schtasks)
 // ============================================================================
 
 #[cfg(target_os = "windows")]
 mod windows {
-    use super::{task_run_command, SchedulerStatus, RUN_HIDDEN_VBS, TASK_NAME};
+    use super::xml::{self, RegisteredTask};
+    use super::{SchedulerStatus, RUN_HIDDEN_VBS, TASK_NAME, TASK_TIME_LIMIT_MINUTES};
     use std::os::windows::process::CommandExt;
     use std::path::Path;
     use std::process::Command;
@@ -257,9 +293,10 @@ mod windows {
     /// a black window flashes on the user's desktop every time we install/uninstall/query the task.
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    /// `schtasks /Create` — `/TR` carries the quoted exe + headless arg; `/SC MINUTE /MO N` repeats
-    /// every N minutes; `/F` overwrites an existing task. Runs in the user context when logged on
-    /// (no admin, no stored password), which is correct for refreshing the user's local database.
+    /// `schtasks /Create /XML` — registers the definition from `xml::task_xml`: the quoted exe +
+    /// headless arg, repeated every N minutes, ended after [`TASK_TIME_LIMIT_MINUTES`]; `/F`
+    /// overwrites an existing task. Runs in the user context when logged on (no admin, no stored
+    /// password), which is correct for refreshing the user's local database.
     pub(super) fn install(
         interval_minutes: u64,
         exe: &Path,
@@ -274,25 +311,21 @@ mod windows {
         } else {
             None
         };
-        // One /TR value; std's Windows quoting escapes the inner quotes so schtasks re-parses the
-        // exe path correctly even under "C:\Program Files\...".
-        let task_run = task_run_command(exe, headless_arg, hidden_host.as_deref());
+        let action = xml::task_action(exe, headless_arg, hidden_host.as_deref());
+        // Repetition counts from now, as `/SC MINUTE` did.
+        let start = chrono::Local::now().format("%Y-%m-%dT%H:%M:00").to_string();
+        let definition = xml::task_xml(&action, interval_minutes, TASK_TIME_LIMIT_MINUTES, &start);
+        let file =
+            std::env::temp_dir().join(format!("4da-background-refresh-{}.xml", std::process::id()));
+        std::fs::write(&file, xml::utf16_le_with_bom(&definition))
+            .map_err(|e| format!("Could not write {}: {e}", file.display()))?;
         let output = Command::new("schtasks")
-            .args([
-                "/Create",
-                "/F",
-                "/TN",
-                TASK_NAME,
-                "/TR",
-                &task_run,
-                "/SC",
-                "MINUTE",
-                "/MO",
-                &interval_minutes.to_string(),
-            ])
+            .args(["/Create", "/F", "/TN", TASK_NAME, "/XML"])
+            .arg(&file)
             .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .map_err(|e| format!("Failed to run schtasks: {e}"))?;
+            .output();
+        let _ = std::fs::remove_file(&file);
+        let output = output.map_err(|e| format!("Failed to run schtasks: {e}"))?;
         if output.status.success() {
             Ok(())
         } else {
@@ -343,8 +376,8 @@ mod windows {
                     supported: true,
                     platform: "windows".to_string(),
                     task_name: TASK_NAME.to_string(),
-                    interval_minutes: parse_repeat_minutes(&text),
-                    detail: parse_field(&text, "Task To Run")
+                    interval_minutes: xml::parse_repeat_minutes(&text),
+                    detail: xml::parse_field(&text, "Task To Run")
                         .unwrap_or_else(|| "Task installed.".to_string()),
                 }
             }
@@ -359,39 +392,25 @@ mod windows {
         }
     }
 
-    /// Extract the value of a `Field:  value` line from `schtasks /FO LIST` output.
-    fn parse_field(text: &str, field: &str) -> Option<String> {
-        text.lines()
-            .find(|l| l.trim_start().starts_with(field))
-            .and_then(|l| l.split_once(':'))
-            .map(|(_, v)| v.trim().to_string())
-            .filter(|v| !v.is_empty())
-    }
-
-    /// Best-effort parse of the "Repeat: Every:" interval (e.g. "0 Hour(s), 30 Minute(s)") to minutes.
-    fn parse_repeat_minutes(text: &str) -> Option<u64> {
-        let line = text.lines().find(|l| {
-            l.contains("Repeat: Every:") || l.trim_start().starts_with("Repeat: Every")
-        })?;
-        let mut minutes = 0u64;
-        let lower = line.to_lowercase();
-        for (idx, tok) in lower.split_whitespace().enumerate() {
-            if let Ok(n) = tok.parse::<u64>() {
-                let rest = lower.split_whitespace().nth(idx + 1).unwrap_or("");
-                if rest.starts_with("hour") {
-                    minutes += n * 60;
-                } else if rest.starts_with("minute") {
-                    minutes += n;
-                }
-            }
+    /// The installed task's own definition (`schtasks /Query /XML`); `None` when no task is
+    /// installed or the definition could not be read.
+    pub(super) fn registered_task() -> Option<RegisteredTask> {
+        let output = Command::new("schtasks")
+            .args(["/Query", "/TN", TASK_NAME, "/XML"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
         }
-        (minutes > 0).then_some(minutes)
+        xml::parse_registered_task(&String::from_utf8_lossy(&output.stdout))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{check_install, task_run_command};
+    use super::check_install;
+    use super::xml::task_action;
     use std::path::Path;
 
     const MAIN: &str = r"D:\4DA\src-tauri\target\debug\fourda.exe";
@@ -434,7 +453,7 @@ mod tests {
     #[test]
     fn a_release_exe_runs_directly() {
         assert_eq!(
-            task_run_command(Path::new(MAIN), "--engine-once", None),
+            task_action(Path::new(MAIN), "--engine-once", None).task_to_run(),
             MAIN_TASK
         );
     }
@@ -442,19 +461,17 @@ mod tests {
     #[test]
     fn a_debug_exe_runs_through_the_hidden_host() {
         let vbs = Path::new(r"D:\4DA\src-tauri\target\debug\run-hidden.vbs");
-        let task = task_run_command(Path::new(MAIN), "--engine-once", Some(vbs));
+        let task = task_action(Path::new(MAIN), "--engine-once", Some(vbs)).task_to_run();
         assert_eq!(
             task,
             r#"wscript.exe //B //Nologo "D:\4DA\src-tauri\target\debug\run-hidden.vbs" "D:\4DA\src-tauri\target\debug\fourda.exe" --engine-once"#
         );
-        // schtasks /TR caps the value at 261 characters.
-        assert!(task.len() <= 261, "{}", task.len());
     }
 
     #[test]
     fn a_wrapped_task_still_counts_as_the_same_exe() {
         let vbs = Path::new(r"D:\4DA\src-tauri\target\debug\run-hidden.vbs");
-        let task = task_run_command(Path::new(MAIN), "--engine-once", Some(vbs));
+        let task = task_action(Path::new(MAIN), "--engine-once", Some(vbs)).task_to_run();
         assert!(check_install(Path::new(MAIN), Some(&task), None, true).is_ok());
         assert!(check_install(Path::new(WORKTREE), Some(&task), None, true).is_err());
     }
