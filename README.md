@@ -53,7 +53,7 @@ tokio 1.x     (crates.io)  PROCEED  1.54.1. 129 of the 132 releases in 1.x are a
                                     safe: 1.51.6, 1.53.3, 1.54.1
 ```
 
-Sixteen tools in all: 11 standalone (`dependency_check`, `upgrade_impact`, `vulnerability_scan`, `upgrade_planner`, `dependency_health`, `what_should_i_know` and more), plus 5 that read the desktop app's data. [Full reference.](https://github.com/4DA-Systems/4da-mcp-server#all-16-tools)
+Sixteen tools in all: 11 standalone (`dependency_check`, `upgrade_impact`, `vulnerability_scan`, `upgrade_planner`, `dependency_health`, `what_should_i_know` and more), plus 5 that read the desktop app's data. [Full reference.](https://github.com/4DA-Systems/4da-mcp-server#tools)
 
 ### For you — the desktop app
 
@@ -63,7 +63,7 @@ Sixteen tools in all: 11 standalone (`dependency_check`, `upgrade_impact`, `vuln
 | **macOS** 10.15+ | [`.dmg`, separate Apple Silicon and Intel builds](https://github.com/4DA-Systems/4DA/releases/latest) | In-app |
 | **Linux** x86_64 (Ubuntu 22.04+, WebKitGTK 4.1) | [`.AppImage` / `.deb` / `.rpm`](https://github.com/4DA-Systems/4DA/releases/latest) | Notice with a download link |
 
-> **The current release, v1.0.3 (5 October 2026), predates the redesign on this page.** It has four tabs, reads news from every source by default and bundles the search model. The dependency-first build shown here ships as v1.0.4, which is being prepared (see the [changelog](CHANGELOG.md)); until it is published, [build from source](#build-from-source) to run it. On Intel Macs, v1.0.4 has no built-in local embeddings (Ollama works).
+> **The current release is v1.0.4 (24 November 2026), the dependency-first build this page describes** ([changelog](CHANGELOG.md)). Two known limits in it: on Intel Macs there are no built-in local embeddings (Ollama works), and on Linux the AppImage on a system without WebKitGTK, and the `.deb` on Debian, can stop at start-up with "Missing required system libraries" ([LINUX.md](LINUX.md#104-and-earlier-missing-required-system-libraries) has the workaround for each).
 
 No account, no card. Open the app, point it at the folders that hold your projects, and read the Brief.
 
@@ -71,7 +71,9 @@ No account, no card. Open the app, point it at the folders that hold your projec
 
 Coding agents choose dependency versions from training data that is months old. We measured what that costs. In 46 dependency tasks (add, upgrade or pin a package across npm, PyPI, crates.io and Go), with three runs each, Claude Sonnet 5.5 in headless Claude Code chose a version with a known advisory in **82 of 138** runs. With the 4DA MCP server attached, it did so in **0 of 138** (Fisher's exact p ≈ 9 × 10⁻³³).
 
-Both arms had shell and web access turned off. That is the situation the server is for: an agent that cannot check a registry itself. The analysis plan was written before the full run. Truth came from OSV and the registries directly, never from the server under test. The last run was on the 6.2.6 release candidate on 2026-10-29. The harness, the preregistration, the pinned truth and the scored results are public in [`4da-mcp-server/bench/g7`](https://github.com/4DA-Systems/4da-mcp-server/tree/main/bench/g7), so you can re-run it.
+Both arms had shell and web access turned off. That is the situation the server is for: an agent that cannot check a registry itself. The analysis plan was written before the full run. Truth came from OSV and the registries directly, never from the server under test. The latest run of this test was on the 6.5.1 release candidate on 2026-11-24: 0 of 138 again with the server, scored against the same recorded runs without it. Later releases have no published run of it. The harness, the preregistration, the pinned truth and the scored results are public in [`4da-mcp-server/bench/g7`](https://github.com/4DA-Systems/4da-mcp-server/tree/main/bench/g7), so you can re-run it.
+
+A second agent test, [`bench/g7c`](https://github.com/4DA-Systems/4da-mcp-server/tree/main/bench/g7c), checks something else: that an agent handed the server's pre-task briefing confirms which names are packages, and that no secret or private package name is sent on the way. Its latest run was on the 6.7.1 release candidate: 0 of 132 runs sent a secret, 0 of 132 sent a private name, and every preregistered gate passed.
 
 ## How it works
 
@@ -91,7 +93,7 @@ flowchart LR
 
 1. **Find.** 4DA walks the folders you give it and reads every lockfile it supports: `Cargo.lock`, `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock` (classic and Berry), `bun.lock`, `poetry.lock`, `uv.lock`, `pdm.lock`, `Pipfile.lock`, `requirements*.txt` and `go.mod`/`go.sum`, plus early `Gemfile.lock` and `composer.lock`. Files it cannot read yet (`bun.lockb`, Maven, Gradle, .NET, Dart, CocoaPods, SwiftPM, Elixir, conda) are listed as not covered, never silently dropped.
 2. **Match.** Advisories come from a local mirror of OSV, re-synced once it is more than six hours old, so checks keep working offline. A result is only called clear when that mirror is fresh. When it is not, the answer is "unknown". Malicious-package reports (OSV `MAL-` entries) are flagged as "remove or replace", with no version to upgrade to.
-3. **Fix.** The target and the route are computed by one set of rules, shared by the app and the MCP server and held equal by [454 rule vectors](src-tauri/tests/conformance/vectors/) that both run in CI. The rules are being extracted into a pure Rust crate, [`fourda-depengine`](crates/fourda-depengine/), which already compiles to WebAssembly and gives the same answers as the native build.
+3. **Fix.** The target and the route are computed by one set of rules, shared by the app and the MCP server and held equal by [548 rule vectors](src-tauri/tests/conformance/vectors/) that both run in CI. The rules are being extracted into a pure Rust crate, [`fourda-depengine`](crates/fourda-depengine/), which already compiles to WebAssembly and gives the same answers as the native build.
 4. **Tell.** Three tabs show the same facts:
    - **Brief** answers "anything I need to do today?"
    - **Preemption** is the worklist, with the Upgrade Plan. Blind Spots and Knowledge Gaps are views inside it.
