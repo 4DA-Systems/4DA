@@ -4,6 +4,112 @@ All notable changes to 4DA will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.5] - Unreleased
+
+Fixes and dependency updates since 1.0.4. A summary of what you will notice, not the full
+commit log.
+
+**Upgrading from 1.0.4:** the database stays on schema 131, so nothing is migrated. On
+Windows, the installer removes model files that 1.0.2 and 1.0.3 installed and nothing
+reads any more, and a scheduled background refresh that still has Task Scheduler's
+default limit is registered again, at a desktop start, with a 30-minute run-time limit.
+
+**Linux: the AppImage and the `.deb` start where 1.0.4 stopped.** Up to 1.0.4 the app
+looked for WebKitGTK and GTK with `ldconfig` before opening its window, and exited with
+"Missing required system libraries" in two cases where the libraries were present: the
+AppImage on a system with no WebKitGTK of its own (the AppImage carries one), and the
+`.deb` on Debian, where `ldconfig` is not on a normal user's PATH. That check is gone. The
+AppImage needs FUSE 2; [LINUX.md](LINUX.md) has the install line for each distribution.
+
+### Security
+
+- serde_json 1.0.157 fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+- lettre 0.11.26 fixes RUSTSEC-2026-0665, -0666, -0667, -0668 and -0669. 4DA sends the
+  emailed digest over lettre's SMTP transport, which the SMTP command injection, header
+  injection and line-ending advisories among them are about.
+- calamine 0.40.0. RUSTSEC-2026-0628 (unchecked offsets in the `.xls`, `.xlsb` and `.ods`
+  readers) is fixed from 0.39.0. 4DA opens `.xlsx` workbooks only.
+- curve25519-dalek 5.1.0 fixes RUSTSEC-2026-0620.
+- jsonwebtoken 12, compiled only into builds with the `enterprise` feature, takes rsa
+  0.9.10 (RUSTSEC-2023-0071), crypto-bigint 0.5.5 (RUSTSEC-2026-0387) and
+  curve25519-dalek 4.1.3 out of the app's lockfile.
+- rustix 1.1.6 clears the RUSTSEC-2026-0486 warning.
+- A library built for another CPU is never handed to ONNX Runtime at start-up. In 1.0.4
+  the CPU check ran when the app fetched the library, but not on a bundled or cached copy
+  picked at start-up.
+- Build and site tooling, none of it part of the installed app: cross-spawn 7.1.2
+  (GHSA-ghv9-86vm-4v8m), minimatch 11.0.10 (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249) and
+  ws 8.23.1 (GHSA-37g9-w4hg-h9qr).
+
+### Privacy and networks
+
+- An install without the ONNX Runtime library downloads it from Microsoft's NuGet package
+  (`api.nuget.org`), since the GitHub release assets 1.0.4 pointed at are gone. The
+  package and the library inside it are each checked against a pinned SHA-256, and the
+  download is capped at 128 MiB.
+- The Brief's new exposure line (package, installed version and project label) is sent to
+  the AI model you configured for the written summary whatever the "titles only" setting
+  says, as the summary's security alerts already were. Item text still follows that
+  setting.
+
+### Brief
+
+- Each registry advisory in the morning Brief carries its computed exposure: the installed
+  version and project it affects and the release that fixes it, or that every installed
+  copy is outside the advisory's range, that no scanned project has the package, or that
+  exposure could not be checked. It is the verdict Preemption already uses. The line
+  shows under the item's title, amber when you are affected.
+- The written summary is given that line and each item's age, so it no longer has to
+  infer from a sample of your dependencies whether an advisory reaches you.
+- An advisory with no publish date ages from the day 4DA first stored it, so it leaves the
+  Brief after 30 days like every other item instead of coming back.
+- The Brief keeps an escalating chain only when it is tied to a dependency you have
+  installed.
+
+### Settings
+
+- Google Gemini is in the AI provider list and among the popular endpoints. It uses the
+  OpenAI-compatible provider with Google's endpoint; you supply the API key and the model
+  name.
+- While Gemini is selected, Settings shows that on Google's free tier Google may use what
+  you send to improve its products and human reviewers may read it, and points to a paid
+  key. The notice is translated into all 13 languages.
+- A wrong Gemini key is reported as invalid. Google answers it with HTTP 400, which the
+  key check read as a working key.
+
+### The app
+
+- A desktop start no longer waits for a routine database integrity scan. When the last
+  check is merely more than 24 hours old, the window opens first and the scan runs once,
+  about 10 minutes later, on a read-only connection. Every other reason to check (no
+  record of a check, a replaced file, an unclean exit) still runs before the window.
+  Damage found by the later scan is logged and reported in start-up health, and the next
+  start runs the full check; the later scan never renames, restores or recreates the
+  database.
+- One background refresh run has a 20-minute budget. Past it, the remaining steps are
+  skipped and named in the log, and the run exits cleanly. On Windows the scheduled task
+  is registered with a 30-minute run-time limit in place of Task Scheduler's 72-hour
+  default, so one stuck run can no longer block the runs after it for hours.
+- The active-topic job no longer deadlocks on a topic whose embedding is cached in the
+  database but not in memory. In 1.0.4 that could stop database maintenance and the rest
+  of the background work until the app was quit.
+- Three start-up clean-ups, the purge of excluded projects among them, wait for another
+  writer instead of failing with "database is locked".
+- Windows: an uninstall after an upgrade removes the model files older versions
+  installed, where 1.0.4 left them in the install folder. User data and the download
+  cache are separate folders and are not touched.
+- Tauri 2.12.7, sysinfo 0.40, scraper 0.29, notify 9 and fastembed 7.8.2, with embeddings,
+  scraping, file watching and the instance lock behaving as before.
+- Before a release is published, the install-and-launch check now also upgrades a Linux
+  `.deb` from the previous release, starts the AppImage on a machine with no system
+  WebKitGTK, and fails when a Windows upgrade or uninstall leaves an older release's
+  files behind.
+
+### Team relay
+
+- The relay refuses to start with an empty `JWT_SECRET`, and its lockfile takes ecdsa
+  0.17.1, which fixes RUSTSEC-2026-0675.
+
 ## [1.0.4] - 2026-11-24
 
 The release that makes 4DA the dependency engine the site describes. A summary of what you
