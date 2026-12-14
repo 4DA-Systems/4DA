@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const { parseWrittenCount, decide, servedPath, auditUrls } = require('./verify-site-build.cjs');
+const { parseWrittenCount, decide, servedPath, auditUrls, auditSecurityTxt } = require('./verify-site-build.cjs');
 
 /** A built page with the head tags the audit reads. */
 function page(rel, { canonical, ogUrl, noindex } = {}) {
@@ -115,4 +115,31 @@ test('auditUrls rejects sitemap entries that redirect, do not exist or are noind
   assert.match(problems[0], /sitemap\.xml: https:\/\/4da\.ai\/mcp is not a URL this site serves/);
   assert.match(problems[1], /https:\/\/4da\.ai\/pricing is not a URL this site serves/);
   assert.match(problems[2], /https:\/\/4da\.ai\/activate is marked noindex/);
+});
+
+const securityTxt = (expires) => `Contact: mailto:security@4da.ai\n${expires ? `Expires: ${expires}\n` : ''}`;
+const at = (iso) => new Date(iso);
+
+test('auditSecurityTxt accepts an Expires time that is ahead by less than a year', () => {
+  assert.deepEqual(auditSecurityTxt(securityTxt('2027-12-01T00:00:00Z'), at('2026-12-15T00:00:00Z')), {
+    problems: [],
+    warnings: [],
+  });
+});
+
+test('auditSecurityTxt warns in the last 30 days and fails once the time has passed', () => {
+  const soon = auditSecurityTxt(securityTxt('2027-12-01T00:00:00Z'), at('2027-11-10T00:00:00Z'));
+  assert.deepEqual(soon.problems, []);
+  assert.match(soon.warnings[0], /expires in 21 day\(s\)/);
+
+  const passed = auditSecurityTxt(securityTxt('2027-12-01T00:00:00Z'), at('2027-12-01T00:00:01Z'));
+  assert.match(passed.problems[0], /security\.txt expired on 2027-12-01T00:00:00Z/);
+});
+
+test('auditSecurityTxt rejects a missing, unreadable or too-distant Expires, and a missing Contact', () => {
+  const now = at('2026-12-15T00:00:00Z');
+  assert.match(auditSecurityTxt(securityTxt(null), now).problems[0], /no readable Expires/);
+  assert.match(auditSecurityTxt(securityTxt('next-year'), now).problems[0], /no readable Expires/);
+  assert.match(auditSecurityTxt(securityTxt('2029-01-01T00:00:00Z'), now).problems[0], /more than a year ahead/);
+  assert.match(auditSecurityTxt('Expires: 2027-12-01T00:00:00Z\n', now).problems[0], /no Contact line/);
 });

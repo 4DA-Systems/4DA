@@ -10,6 +10,11 @@ export default function(eleventyConfig) {
   // needs an explicit passthrough. (This previously pointed at a site-root
   // "robots.txt" that does not exist, so no robots.txt was emitted at all.)
   eleventyConfig.addPassthroughCopy({ "src/robots.txt": "robots.txt" });
+  // security.txt (RFC 9116) names the contact SECURITY.md gives. Like robots.txt it
+  // needs an explicit passthrough. Its Expires line must stay in the future and
+  // under a year ahead: scripts/verify-site-build.cjs fails the build once it has
+  // passed and warns in its last 30 days.
+  eleventyConfig.addPassthroughCopy({ "src/.well-known/security.txt": ".well-known/security.txt" });
   eleventyConfig.addPassthroughCopy({ "screenshots": "screenshots" });
   // NOTE: nothing internal ships here. merch-photos/ are Shopify upload masters
   // (merch.njk renders product images from the Shopify Storefront API, not from

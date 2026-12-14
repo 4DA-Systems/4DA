@@ -25,9 +25,14 @@
  *   carried the redirecting form as their canonical, and the sitemap listed
  *   three redirecting URLs and none of the docs pages.
  *
+ *   It also reads the built /.well-known/security.txt: a passed or unreadable
+ *   Expires time fails the step (the file is void from that moment, RFC 9116),
+ *   and the last 30 days before it print a warning.
+ *
  * Usage: node scripts/verify-site-build.cjs [--site-changed]
- * Exit 0 = built (or explicitly skipped), 1 = build failed, wrote 0 files, or a
- *          canonical / og:url / sitemap URL is not a served one.
+ * Exit 0 = built (or explicitly skipped), 1 = build failed, wrote 0 files, a
+ *          canonical / og:url / sitemap URL is not a served one, or security.txt
+ *          has expired.
  */
 'use strict';
 
@@ -147,6 +152,40 @@ function auditBuiltSite(outDir) {
   );
 }
 
+const SECURITY_TXT = path.join('.well-known', 'security.txt');
+
+/**
+ * security.txt (RFC 9116) is void once its Expires time has passed, and the RFC
+ * asks for a time under a year ahead. A passed or unreadable date is a problem;
+ * the last 30 days are a warning, so the date is moved before it lapses.
+ */
+function auditSecurityTxt(text, now = new Date()) {
+  const problems = [];
+  const warnings = [];
+  if (!/^Contact:\s*\S+/m.test(text)) problems.push('security.txt has no Contact line');
+  const expires = (text.match(/^Expires:\s*(\S+)\s*$/m) || [])[1];
+  if (!expires || Number.isNaN(Date.parse(expires))) {
+    problems.push('security.txt has no readable Expires line');
+    return { problems, warnings };
+  }
+  const days = (Date.parse(expires) - now.getTime()) / 86_400_000;
+  const where = 'site/src/.well-known/security.txt';
+  if (days <= 0) problems.push(`security.txt expired on ${expires}: set a new Expires time in ${where}`);
+  else if (days > 366) problems.push(`security.txt Expires (${expires}) is more than a year ahead: RFC 9116 asks for less`);
+  else if (days <= 30) warnings.push(`security.txt expires in ${Math.ceil(days)} day(s), on ${expires}: set a new Expires time in ${where}`);
+  return { problems, warnings };
+}
+
+/** Checks the built security.txt when the site has one in src/. */
+function auditBuiltSecurityTxt(outDir, siteDir, now = new Date()) {
+  if (!fs.existsSync(path.join(siteDir, 'src', SECURITY_TXT))) return { problems: [], warnings: [] };
+  const built = path.join(outDir, SECURITY_TXT);
+  if (!fs.existsSync(built)) {
+    return { problems: ['security.txt is in site/src/.well-known/ but was not copied to the build (check the passthrough in site/eleventy.config.js)'], warnings: [] };
+  }
+  return auditSecurityTxt(fs.readFileSync(built, 'utf8'), now);
+}
+
 function eleventyBin(siteDir) {
   const name = process.platform === 'win32' ? 'eleventy.cmd' : 'eleventy';
   return path.join(siteDir, 'node_modules', '.bin', name);
@@ -191,6 +230,13 @@ function buildSite(siteDir) {
       );
       return 1;
     }
+    const securityTxt = auditBuiltSecurityTxt(out, siteDir);
+    for (const warning of securityTxt.warnings) console.warn(`  warning: ${warning}`);
+    if (securityTxt.problems.length > 0) {
+      for (const problem of securityTxt.problems) console.error(`  ${problem}`);
+      console.error(`Site build wrote ${written} files, but security.txt needs attention.`);
+      return 1;
+    }
     console.log(`Site build OK: wrote ${written} files; canonical, og:url and sitemap URLs are all served forms.`);
     return 0;
   } finally {
@@ -230,4 +276,4 @@ if (require.main === module) {
   process.exit(main(process.argv.slice(2)));
 }
 
-module.exports = { parseWrittenCount, decide, servedPath, auditUrls, auditBuiltSite };
+module.exports = { parseWrittenCount, decide, servedPath, auditUrls, auditBuiltSite, auditSecurityTxt };

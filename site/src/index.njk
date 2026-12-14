@@ -1,6 +1,6 @@
 ---
-title: "4DA -- Knows every dependency on your machine. Privately, locally."
-description: "4DA knows every dependency on your machine and tells you -- and your coding agent -- what changed and exactly what to run. Privately, locally."
+title: "4DA — Knows every dependency on your machine. Privately, locally."
+description: "4DA knows every dependency on your machine and tells you — and your coding agent — what changed and exactly what to run. Privately, locally."
 permalink: "/index.html"
 ---
 {% extends "base.njk" %}
@@ -11,7 +11,7 @@ permalink: "/index.html"
 
   <!-- Open Graph -->
   <meta property="og:title" content="4DA -- All signal. No feed.">
-  <meta property="og:description" content="4DA knows every dependency on your machine and tells you -- and your coding agent -- what changed and exactly what to run. Privately, locally.">
+  <meta property="og:description" content="4DA knows every dependency on your machine and tells you — and your coding agent — what changed and exactly what to run. Privately, locally.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://4da.ai">
   <meta property="og:image" content="https://4da.ai/og-image.png">
@@ -20,7 +20,7 @@ permalink: "/index.html"
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="4DA -- All signal. No feed.">
-  <meta name="twitter:description" content="4DA knows every dependency on your machine and tells you -- and your coding agent -- what changed and exactly what to run. Privately, locally.">
+  <meta name="twitter:description" content="4DA knows every dependency on your machine and tells you — and your coding agent — what changed and exactly what to run. Privately, locally.">
   <meta name="twitter:image" content="https://4da.ai/og-image.png">
 
   <!-- Structured Data -->
@@ -31,10 +31,10 @@ permalink: "/index.html"
     "name": "4DA",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Windows, macOS, Linux",
-    "description": "4DA knows every dependency on your machine and tells you -- and your coding agent -- what changed and exactly what to run. Privately, locally. It reads npm, pnpm, Yarn, Bun, Cargo, Python and Go lockfiles today, with early support for Ruby and PHP.",
+    "description": "4DA knows every dependency on your machine and tells you — and your coding agent — what changed and exactly what to run. Privately, locally. It reads npm, pnpm, Yarn, Bun, Cargo, Python and Go lockfiles today, with early support for Ruby and PHP.",
     "offers": [
-      { "@type": "Offer", "price": "0", "priceCurrency": "AUD", "description": "Free -- version-confirmed vulnerability findings and fix versions for every local project, the daily Brief, the open MCP server (16 tools)" },
-      { "@type": "Offer", "price": "12", "priceCurrency": "AUD", "description": "Signal -- time saved on upgrades: the Upgrade Plan, the full Preemption worklist, full history, Blind Spots and Knowledge Gaps" }
+      { "@type": "Offer", "price": "0", "priceCurrency": "AUD", "description": "Free — version-confirmed vulnerability findings and fix versions for every local project, the daily Brief, the open MCP server (16 tools)" },
+      { "@type": "Offer", "price": "12", "priceCurrency": "AUD", "description": "Signal — time saved on upgrades: the Upgrade Plan, the full Preemption worklist, full history, Blind Spots and Knowledge Gaps" }
     ]
   }
   </script>
@@ -1044,7 +1044,7 @@ permalink: "/index.html"
         <div class="step-card">
           <div class="step-num">02</div>
           <h4>Point it at your code</h4>
-          <p>4DA finds the lockfiles in your projects and builds the inventory locally. Your source code stays on your machine; package names go to OSV.dev and the package registries.</p>
+          <p>4DA finds the lockfiles in your projects and builds the inventory locally. Your source code stays on your machine. The app matches advisories on your machine; what it sends is chiefly package names, to the package registries, for release checks. The MCP server asks OSV.dev and the registries by package name and version.</p>
           <a href="/docs/quickstart/">Quickstart &rarr;</a>
         </div>
         <div class="step-card">
@@ -1088,7 +1088,7 @@ permalink: "/index.html"
         </div>
         <div class="traction-principle">
           <h4>Privacy by Architecture</h4>
-          <p>Your code and indexed data stay on your machine; 4DA runs no server that receives your projects, scores or reading. Dependency checks send package names and versions to OSV.dev and the registries, never your code. BYOK for AI features (a cloud model sees only what you send it, with your key). Zero telemetry. AI fully offline with Ollama.</p>
+          <p>Your code and indexed data stay on your machine; 4DA runs no server that receives your projects, scores or reading. Advisories are matched on your machine; release checks send package names to the registries, never your code. BYOK for AI features (a cloud model sees only what you send it, with your key). Zero telemetry. AI fully offline with Ollama.</p>
         </div>
       </div>
     </div>
@@ -1278,7 +1278,7 @@ permalink: "/index.html"
         <div class="feature-card">
           <div class="feature-tag">news</div>
           <h3>Developer news, scored against your stack</h3>
-          <p>4DA also reads Hacker News, Reddit, RSS and 20+ other sources and scores each item on four axes (Context, Interest, ACE, Dependency; a fifth, Learned, is reserved). An item needs two confirming signals to pass. Across 9 simulated developer personas, that gate rejected 93% of incoming content. <a href="/docs/scoring/">How the scoring works &rarr;</a></p>
+          <p>4DA can also read Hacker News, Reddit, RSS and 13 other sources (all off on a new install) and scores each item on four axes (Context, Interest, ACE, Dependency; a fifth, Learned, is reserved). An item normally needs two confirming signals to pass. Across 9 simulated developer personas, that gate rejected 93% of incoming content. <a href="/docs/scoring/">How the scoring works &rarr;</a></p>
         </div>
         <div class="feature-card">
           <div class="feature-tag">privacy</div>
@@ -1378,7 +1378,7 @@ npx <span class="string">@4da/mcp-server</span>
         </details>
         <details>
           <summary>How does it work?</summary>
-          <div class="faq-answer">It reads the lockfiles across all your projects, checks the exact installed versions against OSV advisories and registry releases, and names the fix: the version that clears each advisory and, where the lockfile shows it, whether a lockfile refresh is enough or which parent package to upgrade. No account, and your source code never leaves the machine &mdash; only package names go out, to OSV.dev and the package registries.</div>
+          <div class="faq-answer">It reads the lockfiles across all your projects, checks the exact installed versions against OSV advisories and registry releases, and names the fix: the version that clears each advisory and, where the lockfile shows it, whether a lockfile refresh is enough or which parent package to upgrade. No account, and your source code never leaves the machine. The app matches advisories locally, against a copy of the public OSV archive it downloads. What it sends is chiefly package names, to the package registries, for release checks, and a switch in Settings turns that off. The MCP server asks OSV.dev and the registries by package name and version. <a href="/docs/privacy/">Everything that leaves, in full &rarr;</a></div>
         </details>
         <details>
           <summary>How is this different from Dependabot or npm audit?</summary>
@@ -1398,7 +1398,7 @@ npx <span class="string">@4da/mcp-server</span>
         </details>
         <details>
           <summary>Does 4DA still read developer news?</summary>
-          <div class="faq-answer">Yes, as a supporting extra rather than the product. It reads Hacker News, Reddit, RSS and 20+ other sources and scores each item against your stack; an item needs two independent signals to pass. When the engine improves, it re-judges everything it already holds: yesterday's noise becomes tomorrow's signal.</div>
+          <div class="faq-answer">Yes, as a supporting extra rather than the product, and off on a new install. Turned on, it reads Hacker News, Reddit, RSS and 13 other sources and scores each item against your stack; an item normally needs two independent signals to pass. When the engine improves, it re-judges everything it already holds: yesterday's noise becomes tomorrow's signal.</div>
         </details>
         <details>
           <summary>How big is the download?</summary>
@@ -1419,7 +1419,7 @@ npx <span class="string">@4da/mcp-server</span>
     <div class="container">
       <h2>Stop guessing what changed.<br>Start knowing what to run.</h2>
       <p>Your lockfiles already know what you depend on. 4DA reads them.</p>
-      <a href="/download/" class="btn btn-primary" id="final-download">Download 4DA -- Free</a>
+      <a href="/download/" class="btn btn-primary" id="final-download">Download 4DA &mdash; Free</a>
       <div class="trust-line">No account &middot; No credit card &middot; No telemetry &middot; {{ release.files.win.size }} installer on Windows</div>
       <div class="trust-line" style="margin-top: 6px;">The search model (about 260 MB) downloads only if you turn on interests or natural-language search.</div>
 
@@ -1609,7 +1609,7 @@ npx <span class="string">@4da/mcp-server</span>
       var finalBtn = document.getElementById('final-download');
       if (platform !== 'your platform') {
         if (heroBtn) heroBtn.textContent = 'Download for ' + platform;
-        if (finalBtn) finalBtn.textContent = 'Download for ' + platform + ' -- Free';
+        if (finalBtn) finalBtn.textContent = 'Download for ' + platform + ' — Free';
       }
     })();
 

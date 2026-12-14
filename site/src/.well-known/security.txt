@@ -1,0 +1,8 @@
+# How to report a security problem in 4DA (RFC 9116).
+# The full policy, response times and safe harbour are in SECURITY.md.
+Contact: mailto:security@4da.ai
+Contact: https://github.com/4DA-Systems/4DA/security/advisories/new
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: en
+Canonical: https://4da.ai/.well-known/security.txt
+Policy: https://github.com/4DA-Systems/4DA/security/policy
