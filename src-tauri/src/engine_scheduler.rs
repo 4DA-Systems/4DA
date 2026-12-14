@@ -84,7 +84,7 @@ pub fn install(
             std::env::var("FOURDA_DATA_DIR").ok().as_deref(),
             cfg!(debug_assertions),
         )?;
-        windows::install(interval, exe, headless_arg)?;
+        windows::install(TASK_NAME, interval, exe, headless_arg)?;
         Ok(status())
     }
     #[cfg(not(target_os = "windows"))]
@@ -150,7 +150,7 @@ WScript.Quit CreateObject(\"WScript.Shell\").Run(Trim(cmd), 0, True)\r\n";
 pub fn uninstall() -> Result<SchedulerStatus, String> {
     #[cfg(target_os = "windows")]
     {
-        windows::uninstall()?;
+        windows::uninstall(TASK_NAME)?;
         Ok(status())
     }
     #[cfg(not(target_os = "windows"))]
@@ -163,7 +163,7 @@ pub fn uninstall() -> Result<SchedulerStatus, String> {
 pub fn status() -> SchedulerStatus {
     #[cfg(target_os = "windows")]
     {
-        windows::status()
+        windows::status(TASK_NAME)
     }
     #[cfg(target_os = "macos")]
     {
@@ -239,7 +239,7 @@ fn background_refresh_status_blocking() -> SchedulerStatus {
 pub(crate) fn reconcile_time_limit() {
     #[cfg(target_os = "windows")]
     {
-        let Some(registered) = windows::registered_task() else {
+        let Some(registered) = windows::registered_task(TASK_NAME) else {
             return;
         };
         let Ok(exe) = std::env::current_exe() else {
@@ -283,9 +283,9 @@ pub(crate) fn reconcile_time_limit() {
 #[cfg(target_os = "windows")]
 mod windows {
     use super::xml::{self, RegisteredTask};
-    use super::{SchedulerStatus, RUN_HIDDEN_VBS, TASK_NAME, TASK_TIME_LIMIT_MINUTES};
+    use super::{SchedulerStatus, RUN_HIDDEN_VBS, TASK_TIME_LIMIT_MINUTES};
     use std::os::windows::process::CommandExt;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::process::Command;
 
     /// Spawn schtasks with no console window. fourda.exe is a GUI-subsystem binary, so a
@@ -297,7 +297,11 @@ mod windows {
     /// headless arg, repeated every N minutes, ended after [`TASK_TIME_LIMIT_MINUTES`]; `/F`
     /// overwrites an existing task. Runs in the user context when logged on (no admin, no stored
     /// password), which is correct for refreshing the user's local database.
+    ///
+    /// Every function here takes the task name: production passes `TASK_NAME`, and the
+    /// end-to-end test registers a throwaway name so it never touches the real task.
     pub(super) fn install(
+        task_name: &str,
         interval_minutes: u64,
         exe: &Path,
         headless_arg: &str,
@@ -315,15 +319,15 @@ mod windows {
         // Repetition counts from now, as `/SC MINUTE` did.
         let start = chrono::Local::now().format("%Y-%m-%dT%H:%M:00").to_string();
         let definition = xml::task_xml(&action, interval_minutes, TASK_TIME_LIMIT_MINUTES, &start);
-        let file =
-            std::env::temp_dir().join(format!("4da-background-refresh-{}.xml", std::process::id()));
+        let file = definition_file();
         std::fs::write(&file, xml::utf16_le_with_bom(&definition))
             .map_err(|e| format!("Could not write {}: {e}", file.display()))?;
         let output = Command::new("schtasks")
-            .args(["/Create", "/F", "/TN", TASK_NAME, "/XML"])
+            .args(["/Create", "/F", "/TN", task_name, "/XML"])
             .arg(&file)
             .creation_flags(CREATE_NO_WINDOW)
             .output();
+        // Removed before the result is looked at, so a refused registration leaves none behind.
         let _ = std::fs::remove_file(&file);
         let output = output.map_err(|e| format!("Failed to run schtasks: {e}"))?;
         if output.status.success() {
@@ -338,10 +342,15 @@ mod windows {
         }
     }
 
+    /// Where the definition is written for the moment `schtasks` reads it.
+    pub(super) fn definition_file() -> PathBuf {
+        std::env::temp_dir().join(format!("4da-background-refresh-{}.xml", std::process::id()))
+    }
+
     /// `schtasks /Delete /F`. Treats "task does not exist" as success (idempotent disable).
-    pub(super) fn uninstall() -> Result<(), String> {
+    pub(super) fn uninstall(task_name: &str) -> Result<(), String> {
         let output = Command::new("schtasks")
-            .args(["/Delete", "/F", "/TN", TASK_NAME])
+            .args(["/Delete", "/F", "/TN", task_name])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .map_err(|e| format!("Failed to run schtasks: {e}"))?;
@@ -363,9 +372,9 @@ mod windows {
     /// `schtasks /Query /V /FO LIST` — exit 0 means the task exists; parse the repeat interval and
     /// task-to-run from the verbose listing where available (field names are locale-sensitive, so
     /// parsing is best-effort and never fatal).
-    pub(super) fn status() -> SchedulerStatus {
+    pub(super) fn status(task_name: &str) -> SchedulerStatus {
         let output = Command::new("schtasks")
-            .args(["/Query", "/TN", TASK_NAME, "/V", "/FO", "LIST"])
+            .args(["/Query", "/TN", task_name, "/V", "/FO", "LIST"])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
         match output {
@@ -375,7 +384,7 @@ mod windows {
                     installed: true,
                     supported: true,
                     platform: "windows".to_string(),
-                    task_name: TASK_NAME.to_string(),
+                    task_name: task_name.to_string(),
                     interval_minutes: xml::parse_repeat_minutes(&text),
                     detail: xml::parse_field(&text, "Task To Run")
                         .unwrap_or_else(|| "Task installed.".to_string()),
@@ -385,7 +394,7 @@ mod windows {
                 installed: false,
                 supported: true,
                 platform: "windows".to_string(),
-                task_name: TASK_NAME.to_string(),
+                task_name: task_name.to_string(),
                 interval_minutes: None,
                 detail: "No background-refresh task is installed.".to_string(),
             },
@@ -394,18 +403,27 @@ mod windows {
 
     /// The installed task's own definition (`schtasks /Query /XML`); `None` when no task is
     /// installed or the definition could not be read.
-    pub(super) fn registered_task() -> Option<RegisteredTask> {
+    pub(super) fn registered_task(task_name: &str) -> Option<RegisteredTask> {
+        xml::parse_registered_task(&registered_xml(task_name)?)
+    }
+
+    /// `schtasks /Query /XML` as printed; `None` when the query fails.
+    pub(super) fn registered_xml(task_name: &str) -> Option<String> {
         let output = Command::new("schtasks")
-            .args(["/Query", "/TN", TASK_NAME, "/XML"])
+            .args(["/Query", "/TN", task_name, "/XML"])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        xml::parse_registered_task(&String::from_utf8_lossy(&output.stdout))
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
     }
 }
+
+#[cfg(all(test, target_os = "windows"))]
+#[path = "engine_scheduler_install_proof.rs"]
+mod install_proof;
 
 #[cfg(test)]
 mod tests {
