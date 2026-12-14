@@ -99,10 +99,8 @@ permalink: "/download/"
     <header class="dl-hero">
       <div class="eyebrow">Free forever &middot; No account &middot; Works offline &middot; v{{ release.version }}</div>
       <h1>Download 4DA</h1>
-      {% if release.published %}
-      <p>One click gets you the installer for your platform. The dependency engine needs nothing else. The local embedding model is not in the installer: it is downloaded only when you turn on interests or natural-language search (about 260 MB, every file checked against a pinned SHA-256).</p>
-      {% else %}
-      <p>One click gets you the installer for your platform. The local embedding model ships inside it, so 4DA works fully offline on first run.</p>
+      <p>One click gets you the installer for your platform. The dependency engine needs nothing else. The search model is not in the installer: it is downloaded once, the first time you turn on interests or natural-language search (about 260 MB, every file checked against a pinned SHA-256).</p>
+      {% if not release.published %}
       <p class="dl-stale">This download is v{{ release.version }}, older than the screenshots on this site, which show v{{ release.next }}. v{{ release.next }} is being prepared.</p>
       {% endif %}
     </header>
@@ -118,7 +116,7 @@ permalink: "/download/"
       <div class="dl-card" data-os="mac">
         <span class="dl-badge">Recommended for you</span>
         <div class="dl-os">macOS</div>
-        <div class="dl-meta">macOS 10.15+. Universal <code>.dmg</code>. Pick your chip:</div>
+        <div class="dl-meta">macOS 10.15+. One <code>.dmg</code> per chip (Apple Silicon {{ release.files.macArm.size }}, Intel {{ release.files.macIntel.size }}). Pick yours:</div>
         <div class="dl-btn-row">
           <a class="dl-btn" data-dl="mac-arm" href="/download/{{ release.files.macArm.slug }}/">Apple Silicon</a>
           <a class="dl-btn" data-dl="mac-intel" href="/download/{{ release.files.macIntel.slug }}/">Intel</a>
@@ -128,12 +126,15 @@ permalink: "/download/"
       <div class="dl-card" data-os="linux">
         <span class="dl-badge">Recommended for you</span>
         <div class="dl-os">Linux</div>
-        <div class="dl-meta">Ubuntu 22.04+ (WebKitGTK 4.1). AppImage runs anywhere.</div>
+        <div class="dl-meta">Ubuntu 22.04+ (WebKitGTK 4.1). The AppImage carries its own WebKitGTK and needs FUSE 2.</div>
         <a class="dl-btn" data-dl="linux" href="/download/{{ release.files.linuxAppImage.slug }}/">Download AppImage{% if release.files.linuxAppImage.size %} <span class="sz">{{ release.files.linuxAppImage.size }}</span>{% endif %}</a>
         <div class="dl-alt-links">
-          <a data-dl="linux-deb" href="/download/{{ release.files.linuxDeb.slug }}/">.deb</a>
-          <a data-dl="linux-rpm" href="/download/{{ release.files.linuxRpm.slug }}/">.rpm</a>
+          <a data-dl="linux-deb" href="/download/{{ release.files.linuxDeb.slug }}/">.deb {{ release.files.linuxDeb.size }}</a>
+          <a data-dl="linux-rpm" href="/download/{{ release.files.linuxRpm.slug }}/">.rpm {{ release.files.linuxRpm.size }}</a>
         </div>
+        {% if release.version == "1.0.4" %}
+        <div class="dl-note-inline">v1.0.4 can stop at start-up with "Missing required system libraries". <a href="/docs/install/">The install guide</a> has the fix for each case.</div>
+        {% endif %}
       </div>
     </div>
     <p class="dl-allfiles">Prefer to verify first? <a href="{{ release.releaseUrl }}">All files, checksums &amp; CLI binaries on GitHub &rarr;</a></p>

@@ -32,7 +32,7 @@ const SPEC = `@4da/mcp-server@${VERSION}`;
 
 /** Files outside the site: they cannot read the data file, so they state the version. */
 const LITERAL_FILES = ['README.md', 'mcp-4da-server/README.md'];
-/** The docs pages are plain Markdown (templateEngineOverride: md), so this one states it too. */
+/** This docs page is plain Markdown (templateEngineOverride: md), so it states the version too. */
 const DOCS_CONFIG_FILE = 'site/src/docs/mcp.md';
 /** Site templates: the version comes from the data file. */
 const TEMPLATE_FILES = ['site/src/mcp.njk', 'site/src/index.njk'];
