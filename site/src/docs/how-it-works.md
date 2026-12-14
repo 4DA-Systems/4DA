@@ -1,68 +1,71 @@
 ---
 layout: docs.njk
 eyebrow: "How it works"
-title: "The scoring engine — 4DA Docs"
-description: "How 4DA turns 20+ noisy sources into a feed of only what earns its place."
+title: "How it works — 4DA Docs"
+description: "How 4DA gets from the lockfiles on your machine to a named fix: find, match, fix, tell. And how the optional news reading is scored."
 permalink: "/docs/how-it-works/"
 templateEngineOverride: md
 ---
 
-# The scoring engine
+# How it works
 
-This page covers how 4DA scores the developer news it reads. Dependency findings (Preemption, the Brief's action items, the MCP server's answers) do not go through it: they come from your lockfiles matched against OSV advisories. For news, 4DA's job is subtraction. It reads a lot and shows you a little — only the items that clear a gate built from your own code. Here's the pipeline, end to end.
-
-## The pipeline
+4DA reads the lockfiles across your projects, checks the exact installed versions against OSV advisories and registry releases, and names the fix. It does this in four stages. The reading, the matching and the fix computation run on your machine; **[Privacy & BYOK](/docs/privacy/)** lists what goes out.
 
 ```
-Your codebase                     20+ sources
-  (ACE scanner + Git watch)        (background adapters)
-        \                             /
-         v                           v
-        +-------------------------------+
-        |   4-axis scoring + gate       |
-        |   2+ signals to survive       |
-        +---------------+---------------+
-                        |
-                        v
-        +-------------------------------+
-        |   12 quality multipliers      |
-        |   depth, novelty, coherence…  |
-        +---------------+---------------+
-                        |
-                        v
-        +-------------------------------+
-        |   LLM verification (top items)|
-        |   strict 1–5 relevance rubric |
-        +---------------+---------------+
-                        |
-                        v
-                What survived
+Lockfiles in every project            OSV advisories      Registry releases
+npm · pnpm · Yarn · Bun · Cargo        (local mirror)      npm · crates.io · PyPI · Go
+Python · Go
+        |                                   |                     |
+        v                                   v                     |
+  Local inventory  ------------->  Version-confirmed match        |
+  exact versions, dev / transitive          |                     |
+                                            v                     v
+                                   Fix target: smallest clean release
+                                            |
+                                            v
+                                   Fix path: refresh or parent upgrade, and the command
+                                            |
+                                            v
+                        Brief · Preemption · Signal · your coding agent (MCP)
 ```
 
-## The confirmation gate
+## 1. Find
 
-Every item is scored on **four independent axes** — semantic context, your interests, real-time signals from your Git activity, and direct dependency matches. A fifth, learned axis is reserved (held out of scoring). An item must pass **2 or more** to surface.
+4DA walks the folders you give it and reads every lockfile it supports: `Cargo.lock`, `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock` (classic and Berry), `bun.lock`, `poetry.lock`, `uv.lock`, `pdm.lock`, `Pipfile.lock`, `requirements*.txt` and `go.mod`/`go.sum`, plus early `Gemfile.lock` and `composer.lock`.
 
-Single-axis matches are hard-capped at **28%**. No matter how strong one signal is, it cannot pass alone. This is what makes the feed hard to game: keyword-stuffing hits one axis, and without matching your codebase, your installed packages, *and* your recent work, the gate rejects it. Your `Cargo.lock` doesn't lie.
+Files it cannot read yet (`bun.lockb`, Maven, Gradle, .NET and others) are listed as not covered, never silently dropped.
 
-Full breakdown: **[The scoring axes](/docs/scoring/)**.
+## 2. Match
 
-## Quality multipliers
+Advisories come from a local mirror of OSV, re-synced once it is more than six hours old, so checks keep working offline. A finding means the exact version in your lockfile is inside the advisory's affected range. Dev-only and transitive copies are labelled.
 
-What clears the gate then runs through 12 multipliers — content depth, novelty detection (introductory content is demoted; new releases and security advisories are boosted), title–body coherence, competing-tech penalties, and intent scoring from your recent work. Every constant is calibrated across 9 simulated developer personas with 245 labeled test items.
+A result is only called clear when that mirror is fresh. When it is not, the answer is "unknown". Malicious-package reports (OSV `MAL-` entries) are flagged as "remove or replace", with no version to upgrade to.
 
-## LLM verification
+## 3. Fix
 
-After keyword scoring, an optional LLM layer verifies the top items against your full context — stack, dependencies, recent commits, anti-technologies, engagement history — on a strict 1–5 rubric:
+Each finding names the smallest release that clears every known advisory on that package. Yanked and deprecated releases are skipped, and so is any release that pins a still-vulnerable dependency. A new release waits three days before 4DA suggests upgrading to it, so a compromised publish can be caught and pulled first.
 
-- **5 — must-read:** a security alert for *your* dependency; a breaking change *you* must act on
-- **3 — worth knowing:** a tool that fits *your* exact stack
-- **1 — noise:** mentions your tech but isn't actionable
+For a transitive copy, 4DA reads the lockfile edge or the parent's installed manifest to decide whether a lockfile refresh reaches the fix or which direct dependency has to move, and names the command (`pnpm update --depth Infinity`, `npm update`, `yarn up -R`, `cargo update --precise`). When only semver rules are left to go on, it says so.
 
-This is where the gold surfaces: articles the keyword pipeline misses because there's no literal overlap, but the model understands the conceptual relevance to your project. You run this on your own compute — local via Ollama, or your own cloud key.
+The app and the MCP server compute the target and the route with one set of rules, held equal by shared rule vectors that both run in CI.
 
-## Anti-gaming
+## 4. Tell
 
-Content built to score still can't win. Titles must deliver on what they promise (claim "React + Rust + Tauri" but only cover React → penalty). Repeating a keyword concentrates and *hurts* the score. Gamed articles get dismissed; sources that produce dismissed content lose reputation. Gaming becomes self-defeating.
+- **Brief** answers "anything I need to do today?"
+- **Preemption** is the worklist, with the Upgrade Plan. Blind Spots and Learning Opportunities are views inside it.
+- **Signal** shows what changed in your stack: security fixes and releases for the packages you have.
+- **The MCP server** gives your coding agent the same answers before it edits a manifest. See **[MCP server & agents](/docs/mcp/)**.
+
+How each of these is measured (the conformance corpus, the fix-path replay and the agent test) is in the [README](https://github.com/4DA-Systems/4DA#measured-not-asserted), with the commands to re-run them.
+
+## When interests are on: news scoring
+
+Reading developer news is optional and off on a new install (see **[Sources](/docs/sources/)**). Dependency findings never go through the scoring below.
+
+When you turn interests on, each item is scored against your projects on four axes: semantic similarity to your code, your declared interests, recent git activity, and your installed packages. A fifth axis, learned preference, is reserved and does not score.
+
+An item normally needs two axes to agree. A strong match on one of your own packages, a security advisory confirmed against a dependency, or a breaking release of a runtime dependency can pass on its own. A single weaker axis is capped at 28%. A dozen quality multipliers follow: novelty, depth, title–body coherence, competing technologies, freshness and others.
+
+With a model configured, an LLM then grades the top items on a 1–5 rubric. It is given a short profile: your stack, dependency names, topics derived from recent git activity, technologies you chose against, your declared interests and the titles of items you saved. Source code and commit messages are never sent.
 
 Next: **[The scoring axes](/docs/scoring/)** or **[Sources](/docs/sources/)**.

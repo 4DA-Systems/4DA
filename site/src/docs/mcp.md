@@ -42,7 +42,7 @@ The version is pinned, so what runs changes only when you change it, and `--pref
 
 **11 tools work standalone**, with zero setup — upgrade impact (what changes between your version and the next, and which of your files it touches), pre-install dependency checks, vulnerability scanning, dependency health, upgrade planning, ecosystem news, pre-task briefings, project context, decision memory, alignment checking against your past decisions, and cross-session agent memory.
 
-**5 more activate with the desktop app** — your scored content feed, actionable signals, knowledge gaps, feedback learning, and Developer DNA.
+**5 more read the desktop app's data**, so they need the app installed: the news items the app scored as relevant, its actionable signals, knowledge gaps (dependencies with advisories or releases you have not looked at), saving or dismissing an item (recorded in the app's own feedback tables), and Developer DNA (your primary stack and top dependencies).
 
 Every tool reliably returns useful data; none are stubs. The standalone tools mean an agent gets real value the moment it connects, before you've installed anything else.
 

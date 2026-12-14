@@ -19,7 +19,7 @@ It reads the lockfiles across all your projects, checks the exact installed vers
 - **The Brief** answers "anything I need to do today?" from the same facts.
 - **The MCP server** gives your coding agent the same answers before it touches a dependency: what an upgrade changes, which of your files import the package, which vulnerabilities a bump fixes.
 
-4DA also reads developer news (Hacker News, Reddit, RSS and 20+ other sources) and scores it against your stack. That reading is a supporting extra, not the product; [the scoring engine](/docs/how-it-works/) explains how it works.
+4DA can also read developer news (Hacker News, Reddit, RSS and 13 other sources) and score it against your stack. That reading is a supporting extra, not the product, and it is off on a new install; [Sources](/docs/sources/) lists what you can turn on.
 
 ## Two ways to run it
 
