@@ -732,7 +732,25 @@ pub(crate) async fn get_startup_health() -> std::result::Result<Vec<HealthIssue>
 fn get_startup_health_blocking() -> Vec<HealthIssue> {
     let mut issues = initialize_startup_health_cache();
     recheck_settings_issues(&mut issues, &get_data_dir());
+    // Found after the cache was built: the integrity check a start put off.
+    if let Some(detail) = crate::db::deferred_check::damage_found() {
+        issues.push(deferred_check_issue(&detail));
+    }
     issues
+}
+
+/// The health issue for damage the background integrity check found. The
+/// database is in use, so nothing was repaired: the next start does that.
+pub(crate) fn deferred_check_issue(detail: &str) -> HealthIssue {
+    HealthIssue {
+        component: "database",
+        severity: HealthSeverity::Error,
+        message: format!(
+            "A background integrity check found damage in the database ({detail}). Nothing has \
+             been moved or changed. The next start of 4DA runs the full check and restores from \
+             a backup if one exists; quit and start 4DA again when convenient."
+        ),
+    }
 }
 
 /// The startup cache is computed once per process, so a condition the user

@@ -98,6 +98,9 @@ fn hide_scheduler_spawned_console() {
 /// fresh (last fetch within the refresh interval) — so running alongside a GUI that is actively
 /// refreshing does not double-fetch against rate-limited sources.
 pub fn run_headless(mode: HeadlessMode, force: bool) -> ! {
+    // The one-shot run's time budget counts from here, so a slow start-up
+    // (a blocking integrity scan, a busy disk) is inside it.
+    let run_started = Instant::now();
     // A scheduled background refresh must never flash a console window at the user. An unexplained
     // black window that pops up every 30 minutes reads as malware — the founder's first instinct on
     // seeing it was to kill it immediately. Release `fourda.exe` is already windowless
@@ -162,7 +165,12 @@ pub fn run_headless(mode: HeadlessMode, force: bool) -> ! {
                 tauri::async_runtime::block_on(async {
                     crate::task_guard::contain(
                         "headless-once-cycle",
-                        Box::pin(run_one_cycle(&handle, "headless_once", force)),
+                        Box::pin(run_one_cycle(
+                            &handle,
+                            "headless_once",
+                            force,
+                            RunBudget::engine_once(run_started),
+                        )),
                     )
                     .await
                     .unwrap_or(1)
@@ -318,7 +326,12 @@ fn run_cycle_maintenance() {
     }
 }
 
-async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: bool) -> i32 {
+async fn run_one_cycle(
+    handle: &AppHandle,
+    trigger: &'static str,
+    force_osv: bool,
+    mut budget: RunBudget,
+) -> i32 {
     let started = Instant::now();
     let mut receipt = RunReceipt::begin(trigger);
     // Attribution token: an external verifier injects FOURDA_ENGINE_NONCE when it invokes the
@@ -335,7 +348,9 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
     // empty context marks every item irrelevant, so a headless-first deployment silently produces
     // zero intelligence forever. If directories are configured but nothing is indexed, index now.
     // Never clears or re-indexes existing context — strictly a cold-start self-heal.
-    ensure_context_indexed().await;
+    if budget.allows("context indexing") {
+        ensure_context_indexed().await;
+    }
 
     // Grounding sanity — say it LOUDLY if this cycle will score ungrounded.
     // On 2026-07-15 a GUI-side rebuild wiped the corpus mid-cycle and this
@@ -380,15 +395,19 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
     // deployment is picked up (the dependency axis + OSV version-matching read these tables
     // every cycle), not frozen until a re-bootstrap.
     info!(target: "4da::headless", "Cycle step 1/3: dependency intelligence...");
-    let rescanned = ensure_dependencies_scanned().await;
+    let rescanned = budget.allows("dependency scan") && ensure_dependencies_scanned().await;
     // Step 1b — pins changed? Re-judge the dependency releases they grade. Was GUI-only,
     // so an engine-only deployment never re-examined anything (scoring::reexamination).
-    if let Ok(db) = crate::get_database() {
+    if let (true, Ok(db)) = (
+        budget.allows("dependency re-examination"),
+        crate::get_database(),
+    ) {
         let _ = crate::scoring::reexamination::reexamine_if_pins_changed(db).await;
     }
     // Step 1c — the advisory mirror. It has its own six-hour freshness gate (and an ETag
     // check per archive): source-feed freshness must never suppress a stale security mirror.
-    let synced = refresh_dependency_intelligence(&mut receipt, force_osv).await;
+    let synced = budget.allows("advisory sync")
+        && refresh_dependency_intelligence(&mut receipt, force_osv).await;
     // Step 1d — the persisted Upgrade Plan snapshot, so out-of-process readers (the `4da plan`
     // CLI, the MCP handoff) see a CURRENT plan even when the GUI never runs. Without this the
     // snapshot is written ONLY by the GUI's Signal-tier preemption compute, so a headless-only
@@ -399,7 +418,8 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
     let plan_generated_at = if gates::plan_refresh_due(
         rescanned || synced || force_osv,
         gates::plan_snapshot_age_minutes(),
-    ) {
+    ) && budget.allows("Upgrade Plan snapshot")
+    {
         build_plan_snapshot()
     } else {
         None
@@ -415,7 +435,7 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
             daemon_interval().as_secs() / 60,
         );
     if fetch || scoring_epoch_is_behind() {
-        run_feed_steps(handle, &mut receipt, fetch).await;
+        run_feed_steps(handle, &mut receipt, fetch, &mut budget).await;
     } else {
         info!(
             target: "4da::headless",
@@ -423,6 +443,11 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
         );
     }
 
+    // A run the budget cut short says so on its receipt: what it did is
+    // recorded as done, and what it skipped is named.
+    if let Some(note) = budget.note() {
+        append_receipt_error(&mut receipt, note);
+    }
     receipt.duration_ms = started.elapsed().as_millis() as u64;
     let exit_code = i32::from(!receipt.ok);
     let run_id = crate::engine_runs::record(receipt);
@@ -441,7 +466,7 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
     // when this function returns, so a detached task would be silently
     // dropped. Bounded work (<=4 LLM calls per pass) and budget/BYOK-gated
     // inside — a no-provider deployment is a silent no-op.
-    if let Ok(db) = crate::get_database() {
+    if let (true, Ok(db)) = (budget.allows("LLM passes"), crate::get_database()) {
         let summary = crate::llm_judgments::run_post_cycle_llm_passes(&db).await;
         info!(
             target: "4da::headless",
@@ -450,7 +475,11 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
             skipped = summary.skipped.unwrap_or("none"),
             "Tier-2 LLM pass complete"
         );
-
+    }
+    if let (true, Ok(db)) = (
+        budget.allows("pending-verdict drain"),
+        crate::get_database(),
+    ) {
         // Step 3b-iii — pending-verdict drain (2026-08-31 audit): the aged
         // deferred-flip backlog gets its reserved retry slice each cycle —
         // oldest first, terminal resolution after the retry budget, never a
@@ -477,11 +506,15 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
     // that entire 24-hour window. Cheap (a checkpoint + optimize), best-effort, and it runs
     // after the cycle's writes rather than before them so it actually has something to
     // checkpoint.
-    run_cycle_maintenance();
+    if budget.allows("database maintenance") {
+        run_cycle_maintenance();
+    }
 
     // Step 3d — daily retention. It ran only in the GUI's monitoring loop, so an
     // engine-only deployment never pruned anything (audit 2026-11-11).
-    gates::run_daily_retention();
+    if budget.allows("daily retention") {
+        gates::run_daily_retention();
+    }
 
     // Log the resulting ground-truth freshness so a tail of the run shows the real DB state — this
     // is what an external verifier asserts against (count moved / watermark advanced / fingerprint changed).
@@ -495,6 +528,7 @@ async fn run_one_cycle(handle: &AppHandle, trigger: &'static str, force_osv: boo
             "Post-cycle freshness snapshot"
         );
     }
+    budget.warn_if_cut_short();
     exit_code
 }
 
@@ -579,9 +613,14 @@ fn build_plan_snapshot() -> Option<String> {
 }
 
 /// Steps 2-3: fetch (when `fetch`), score, and drain the never-scored backlog.
-async fn run_feed_steps(handle: &AppHandle, receipt: &mut RunReceipt, fetch: bool) {
+async fn run_feed_steps(
+    handle: &AppHandle,
+    receipt: &mut RunReceipt,
+    fetch: bool,
+    budget: &mut RunBudget,
+) {
     // Step 2 — fetch (fills the cache; writes/touches source_items, stamps sources.last_fetch).
-    let fetched = if !fetch {
+    let fetched = if !fetch || !budget.allows("source fetch") {
         None
     } else if crate::e2e_gate::skip_feed_fetch() {
         info!(target: "4da::headless", "Feed fetch skipped (engine end-to-end gate build)");
@@ -614,6 +653,9 @@ async fn run_feed_steps(handle: &AppHandle, receipt: &mut RunReceipt, fetch: boo
     }
 
     // Step 3 — score (embeds + PASIFA; writes relevance_score). Silent variant: no UI progress events.
+    if !budget.allows("scoring and never-scored backfill") {
+        return;
+    }
     info!(target: "4da::headless", "Cycle step 3/3: scoring cached content...");
     match crate::analysis::analyze_cached_content_silent(handle).await {
         Ok(cycle) => {
@@ -660,6 +702,9 @@ async fn run_feed_steps(handle: &AppHandle, receipt: &mut RunReceipt, fetch: boo
     // get_unscored_backlog_chunk). Best-effort like the GUI path: a failed
     // chunk logs and the next cycle retries — never fails the run.
     for _ in 0..ENGINE_BACKFILL_MAX_CHUNKS {
+        if !budget.allows("never-scored backfill") {
+            break;
+        }
         match crate::analysis_backfill::backfill_unscored_cycle(ENGINE_BACKFILL_CHUNK).await {
             Ok(p) => {
                 if p.scored_this_cycle > 0 {
@@ -803,7 +848,12 @@ async fn run_daemon_loop(handle: &AppHandle, force: bool) {
             // cycle is logged and skipped; the loop sleeps and retries.
             if crate::task_guard::contain(
                 "headless-daemon-cycle",
-                Box::pin(run_one_cycle(handle, "headless_daemon", force)),
+                Box::pin(run_one_cycle(
+                    handle,
+                    "headless_daemon",
+                    force,
+                    RunBudget::unlimited(),
+                )),
             )
             .await
             .is_none()
@@ -920,6 +970,10 @@ fn is_cycle_fresh() -> bool {
 
 #[path = "headless_gates.rs"]
 mod gates;
+
+#[path = "headless_budget.rs"]
+mod budget;
+use budget::RunBudget;
 
 #[cfg(test)]
 #[path = "headless_tests.rs"]

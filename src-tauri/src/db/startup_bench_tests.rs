@@ -92,7 +92,7 @@ fn bench_startup_db_init_on_corpus_copy() {
 fn run_init_sequence(path: &std::path::Path) {
     let total = Instant::now();
     let recovery = time("pre-flight integrity_gate::preflight", || {
-        super::integrity_gate::preflight(path)
+        super::integrity_gate::preflight(path, super::integrity_gate::Opener::Engine)
     });
     println!("BENCH pre-flight verdict: {recovery:?}");
     let db = time("Database::new", || {

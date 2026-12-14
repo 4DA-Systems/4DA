@@ -1850,6 +1850,25 @@ pub(crate) fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::
         }
     }
 
+    // A background-refresh task this executable registered before the task had
+    // a run-time limit gets one (`engine_scheduler::reconcile_time_limit`).
+    // After first light: it starts `schtasks`, and nothing waits on it.
+    if !crate::startup_frontend::victauri_e2e_active() {
+        tauri::async_runtime::spawn(async {
+            let _ = crate::startup_frontend::wait_until_frontend_ready(
+                std::time::Duration::from_secs(90),
+            )
+            .await;
+            tokio::time::sleep(
+                crate::startup_frontend::heavy_startup_work_grace_after_first_light(),
+            )
+            .await;
+            let _ =
+                tauri::async_runtime::spawn_blocking(crate::engine_scheduler::reconcile_time_limit)
+                    .await;
+        });
+    }
+
     // Pre-warm the search path once after first-light: the first search then
     // finds the query embedder loaded and the ACE weighting inputs built.
     if !crate::startup_frontend::victauri_e2e_active() {

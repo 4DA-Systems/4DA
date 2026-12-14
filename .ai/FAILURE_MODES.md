@@ -1430,3 +1430,59 @@ that writer stops writing them: undeclared manifest rows after each scan
 (`prune_undeclared_manifest_rows`), foreign clones in the orphan reconcile
 (`repo_identity::is_inside_foreign_checkout`), and every path-keyed table in
 the excluded-project purge.
+
+---
+
+### A routine integrity scan held the window for six minutes (2026-12-14)
+
+**Symptom.** A desktop start after the machine had been off for 43 hours sat
+in start-up step `database_init` for 382 s: `pre_tauri` took 388,583 ms
+against an 8,000 ms budget and first light 394,749 ms against 45 s. Nothing
+was wrong with the database.
+
+**Root cause.** `db::integrity_gate` ran the whole-file `PRAGMA quick_check`
+before the open whenever its marker was older than 24 hours. The scan reads
+every page (2+ GB here, on a disk other work was loading), and a stale marker
+with every opener since exited cleanly is no sign of damage: the scan was
+routine, and it ran in the one place where a person waits for it.
+
+**The rule.** A check that is due only because time has passed does not
+block the window. A desktop start with a merely stale marker reports a skip
+(so an open failure still scans before any recovery decision) and owes the
+scan to `db::deferred_check`, which runs it once, ten minutes later, on a
+read-only connection of its own. Every other reason (no marker, unreadable
+or future-dated marker, replaced file, unclean exit) still blocks, and the
+headless engine blocks on a stale marker too. The background scan may change
+the marker and nothing else: `ok` writes it, damage removes it so the NEXT
+start runs the blocking check and its recovery, and a lock or an I/O error is
+no verdict. It never renames, restores or recreates a database the app has
+open ("The corrupt-database fallback quarantined on ANY error" above is why).
+
+---
+
+### One engine run held the scheduled task for six hours (2026-12-14)
+
+**Symptom.** The background refresh stopped for about six hours. Task
+Scheduler started `--engine-once` every 10 minutes and every start ended
+0x800710E0 ("an instance is already running"): one earlier run, suspended by
+another program and then starved of disk, was still alive.
+
+**Root cause.** Two missing limits. The task was registered with
+`schtasks /Create /SC MINUTE`, which has no flag for the run-time limit and
+leaves Task Scheduler's defaults: `ExecutionTimeLimit` 72 hours and
+`MultipleInstancesPolicy` `IgnoreNew`. And the engine cycle had no deadline
+of its own, so a run that fell behind kept starting new steps.
+
+**The rule.** A scheduled one-shot run has two limits, the soft one below
+the hard one. The engine asks its budget before each cycle step
+(`headless_budget::ENGINE_ONCE_BUDGET`, 20 minutes, monotonic clock, counted
+from process start): over budget, it skips the remaining steps, names them
+in a WARN and on the receipt, and exits through the clean-shutdown path. It
+never ends the process from a watchdog thread. The task is registered from an
+XML definition (`engine_scheduler_xml`) whose `ExecutionTimeLimit` is
+`TASK_TIME_LIMIT_MINUTES` (30), for the run that cannot reach a step
+boundary. A task an older build of the same executable registered gets the
+limit at the next desktop start, through `install` and its guards. Prove any
+change to the definition on a disabled throwaway task and read it back before
+it ships: Task Scheduler leaves defaults out of its export, so an absent
+`ExecutionTimeLimit` means 72 hours.
