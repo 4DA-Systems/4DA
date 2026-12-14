@@ -14,6 +14,7 @@ mod concurrency_tests;
 pub(crate) mod context_cache;
 #[cfg(test)]
 mod context_rebuild_tests;
+pub(crate) mod deferred_check;
 pub(crate) mod dep_snapshots;
 mod dependencies;
 pub(crate) mod encryption;

@@ -324,7 +324,12 @@ pub(crate) fn get_database() -> Result<&'static Arc<Database>> {
         // for the residual case where preemptive recovery itself failed.
         // The whole-file scan runs only when due (no/stale marker, an unclean
         // exit, a replaced file) — see `db::integrity_gate` for the policy.
-        let recovery = crate::db::integrity_gate::preflight(&db_path);
+        // The desktop app does not wait for a scan that is due only because
+        // the marker is old: it reports a skip here and scans in the background.
+        let recovery = crate::db::integrity_gate::preflight(
+            &db_path,
+            crate::db::integrity_gate::opener(),
+        );
         match &recovery {
             crate::db::migrations::CorruptionRecovery::Healthy
             | crate::db::migrations::CorruptionRecovery::NoExistingDb

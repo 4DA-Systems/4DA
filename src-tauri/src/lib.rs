@@ -768,6 +768,9 @@ pub fn run() {
         }
     }
 
+    // This is the desktop app: a person is waiting for the window, so a merely
+    // stale integrity marker does not hold the launch (`db::integrity_gate`).
+    db::integrity_gate::set_opener(db::integrity_gate::Opener::Gui);
     // Pre-Tauri initialization (logging, threshold, DB, context, registry)
     app_setup::initialize_pre_tauri(true);
     // Built before the builder so the dev WebView2 purge targets THIS app's

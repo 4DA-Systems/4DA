@@ -1430,3 +1430,30 @@ that writer stops writing them: undeclared manifest rows after each scan
 (`prune_undeclared_manifest_rows`), foreign clones in the orphan reconcile
 (`repo_identity::is_inside_foreign_checkout`), and every path-keyed table in
 the excluded-project purge.
+
+---
+
+### A routine integrity scan held the window for six minutes (2026-12-14)
+
+**Symptom.** A desktop start after the machine had been off for 43 hours sat
+in start-up step `database_init` for 382 s: `pre_tauri` took 388,583 ms
+against an 8,000 ms budget and first light 394,749 ms against 45 s. Nothing
+was wrong with the database.
+
+**Root cause.** `db::integrity_gate` ran the whole-file `PRAGMA quick_check`
+before the open whenever its marker was older than 24 hours. The scan reads
+every page (2+ GB here, on a disk other work was loading), and a stale marker
+with every opener since exited cleanly is no sign of damage: the scan was
+routine, and it ran in the one place where a person waits for it.
+
+**The rule.** A check that is due only because time has passed does not
+block the window. A desktop start with a merely stale marker reports a skip
+(so an open failure still scans before any recovery decision) and owes the
+scan to `db::deferred_check`, which runs it once, ten minutes later, on a
+read-only connection of its own. Every other reason (no marker, unreadable
+or future-dated marker, replaced file, unclean exit) still blocks, and the
+headless engine blocks on a stale marker too. The background scan may change
+the marker and nothing else: `ok` writes it, damage removes it so the NEXT
+start runs the blocking check and its recovery, and a lock or an I/O error is
+no verdict. It never renames, restores or recreates a database the app has
+open ("The corrupt-database fallback quarantined on ANY error" above is why).

@@ -19,6 +19,14 @@
 //!   one recorded with the last `ok` (restored, swapped, recreated);
 //! - **unreadable / future-dated marker** — never trusted.
 //!
+//! A GUI start whose ONLY reason is a stale marker does not wait for it: the
+//! marker is merely old, every opener since exited cleanly, and a person is
+//! waiting for the window (382 s inside `database_init` on 2026-12-14, on a
+//! loaded disk after the machine had been off for 43 h). That start reports a
+//! skip and owes the scan to `db::deferred_check`. Every other reason blocks
+//! for every opener, and the headless engine blocks on a stale marker too:
+//! nobody waits on it, and its `ok` refreshes the marker for the GUI.
+//!
 //! Otherwise it is skipped and the pre-flight reports
 //! [`CorruptionRecovery::CheckSkipped`]. A skipped check is NOT evidence that
 //! the file is intact: `state.rs` runs the check after all when `Database::new`
@@ -38,6 +46,7 @@
 //! unclean exit. A live PID is a concurrent opener, not a crash.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use parking_lot::Mutex;
@@ -52,6 +61,28 @@ pub(crate) const MAX_CHECK_AGE_SECS: u64 = 24 * 60 * 60;
 const FUTURE_SKEW_SECS: u64 = 5 * 60;
 
 const MARKER_VERSION: &str = "v1";
+
+/// Which kind of process is opening the database. Stated by the process entry
+/// point ([`set_opener`]), never inferred here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Opener {
+    /// The desktop app: a person is waiting for the window.
+    Gui,
+    /// The headless engine and every other opener: nobody is waiting.
+    Engine,
+}
+
+static OPENER: OnceLock<Opener> = OnceLock::new();
+
+/// Declare this process's kind before its first `get_database()`. First call
+/// wins; a process that never calls it is an [`Opener::Engine`].
+pub(crate) fn set_opener(opener: Opener) {
+    let _ = OPENER.set(opener);
+}
+
+pub(crate) fn opener() -> Opener {
+    OPENER.get().copied().unwrap_or(Opener::Engine)
+}
 
 /// Why the pre-flight runs the check this time.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,6 +99,32 @@ pub(crate) enum CheckReason {
 pub(crate) enum CheckDecision {
     Run(CheckReason),
     Skip { verified_at: u64 },
+}
+
+/// What the pre-flight found, and whether it left the scan for later.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Preflight {
+    pub recovery: CorruptionRecovery,
+    /// The scan was due and was not run: `db::deferred_check` owes it.
+    pub deferred_check_owed: bool,
+}
+
+impl Preflight {
+    fn settled(recovery: CorruptionRecovery) -> Self {
+        Self {
+            recovery,
+            deferred_check_owed: false,
+        }
+    }
+}
+
+/// Pure policy: may this opener put a due check off until after start-up?
+/// Only the GUI, and only when the marker is merely old.
+pub(crate) fn defers(reason: &CheckReason, opener: Opener) -> bool {
+    matches!(
+        (reason, opener),
+        (CheckReason::MarkerStale { .. }, Opener::Gui)
+    )
 }
 
 /// Contents of `<db>.quick_check_ok`: `v1 <verified_unix> <db_created_unix|0>`.
@@ -97,14 +154,14 @@ fn append_to_file_name(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
-fn now_unix() -> u64 {
+pub(super) fn now_unix() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
 }
 
-fn db_created_unix(db_path: &Path) -> u64 {
+pub(super) fn db_created_unix(db_path: &Path) -> u64 {
     std::fs::metadata(db_path)
         .and_then(|m| m.created())
         .ok()
@@ -114,7 +171,7 @@ fn db_created_unix(db_path: &Path) -> u64 {
 }
 
 /// `Ok(None)` = no marker; `Err(())` = a marker exists but cannot be trusted.
-fn read_marker(db_path: &Path) -> Result<Option<Marker>, ()> {
+pub(super) fn read_marker(db_path: &Path) -> Result<Option<Marker>, ()> {
     let raw = match std::fs::read_to_string(marker_path(db_path)) {
         Ok(s) => s,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -137,7 +194,7 @@ fn parse_marker(raw: &str) -> Option<Marker> {
 }
 
 /// Record a successful check. Called ONLY on a `quick_check` that returned `ok`.
-fn write_marker(db_path: &Path, verified_at: u64) {
+pub(super) fn write_marker(db_path: &Path, verified_at: u64) {
     let body = format!(
         "{MARKER_VERSION} {verified_at} {}\n",
         db_created_unix(db_path)
@@ -216,11 +273,14 @@ pub(crate) fn detect_unclean_exits(
 }
 
 /// Pre-flight entry point for `state.rs::get_database()`: decide, run the
-/// check if needed, and keep the marker honest.
-pub(crate) fn preflight(db_path: &Path) -> CorruptionRecovery {
-    preflight_with(db_path, std::process::id(), now_unix(), &|pid| {
-        crate::single_instance::is_process_alive(pid)
-    })
+/// check if needed (or schedule it for later), and keep the marker honest.
+pub(crate) fn preflight(db_path: &Path, opener: Opener) -> CorruptionRecovery {
+    let is_alive = |pid| crate::single_instance::is_process_alive(pid);
+    let outcome = preflight_with(db_path, std::process::id(), now_unix(), &is_alive, opener);
+    if outcome.deferred_check_owed {
+        super::deferred_check::schedule(db_path.to_path_buf());
+    }
+    outcome.recovery
 }
 
 pub(crate) fn preflight_with(
@@ -228,10 +288,11 @@ pub(crate) fn preflight_with(
     own_pid: u32,
     now: u64,
     is_alive: &dyn Fn(u32) -> bool,
-) -> CorruptionRecovery {
+    opener: Opener,
+) -> Preflight {
     if !db_path.exists() {
         invalidate(db_path);
-        return CorruptionRecovery::NoExistingDb;
+        return Preflight::settled(CorruptionRecovery::NoExistingDb);
     }
     let stale_sessions = detect_unclean_exits(db_path, own_pid, is_alive);
     let decision = decide(
@@ -247,8 +308,25 @@ pub(crate) fn preflight_with(
                 age_secs = now.saturating_sub(verified_at),
                 "quick_check skipped — verified recently and every opener since exited cleanly"
             );
-            CorruptionRecovery::CheckSkipped {
+            Preflight::settled(CorruptionRecovery::CheckSkipped {
                 verified_at_unix: verified_at,
+            })
+        }
+        CheckDecision::Run(CheckReason::MarkerStale { age_secs })
+            if defers(&CheckReason::MarkerStale { age_secs }, opener) =>
+        {
+            info!(
+                target: "4da::db::recovery",
+                age_secs,
+                "quick_check is due (stale marker) but not run before the window; it runs in the background later"
+            );
+            // To the caller this is a skip: no evidence either way, so an open
+            // failure still takes the scan before any recovery decision.
+            Preflight {
+                recovery: CorruptionRecovery::CheckSkipped {
+                    verified_at_unix: now.saturating_sub(age_secs),
+                },
+                deferred_check_owed: true,
             }
         }
         CheckDecision::Run(reason) => {
@@ -261,7 +339,7 @@ pub(crate) fn preflight_with(
                     let _ = std::fs::remove_file(f);
                 }
             }
-            verdict
+            Preflight::settled(verdict)
         }
     }
 }

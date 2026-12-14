@@ -27,6 +27,18 @@ fn nobody_alive(_: u32) -> bool {
     false
 }
 
+/// The pre-flight as the headless engine (and every non-GUI opener) runs it.
+fn engine_preflight(
+    db: &Path,
+    own_pid: u32,
+    now: u64,
+    is_alive: &dyn Fn(u32) -> bool,
+) -> CorruptionRecovery {
+    let outcome = preflight_with(db, own_pid, now, is_alive, Opener::Engine);
+    assert!(!outcome.deferred_check_owed, "the engine never defers");
+    outcome.recovery
+}
+
 // ---- pure policy -----------------------------------------------------------
 
 #[test]
@@ -100,6 +112,126 @@ fn marker_format_round_trips_and_rejects_garbage() {
     assert_eq!(parse_marker(""), None);
 }
 
+// ---- who waits for a due check ---------------------------------------------
+
+#[test]
+fn only_a_gui_start_with_a_merely_stale_marker_defers() {
+    let reasons = [
+        CheckReason::NoMarker,
+        CheckReason::MarkerUnreadable,
+        CheckReason::MarkerStale {
+            age_secs: 43 * 3600,
+        },
+        CheckReason::MarkerFromFuture,
+        CheckReason::DbReplaced,
+        CheckReason::UncleanExit { sessions: 1 },
+    ];
+    for reason in &reasons {
+        let stale = matches!(reason, CheckReason::MarkerStale { .. });
+        assert_eq!(defers(reason, Opener::Gui), stale, "GUI, {reason:?}");
+        assert!(!defers(reason, Opener::Engine), "engine, {reason:?}");
+    }
+}
+
+#[test]
+fn a_process_that_never_declared_itself_is_not_the_gui() {
+    // Unit tests never call `set_opener`, like every non-GUI binary.
+    assert_eq!(opener(), Opener::Engine);
+}
+
+#[test]
+fn gui_start_with_a_stale_marker_does_not_scan_and_owes_the_check() {
+    let dir = tempdir().unwrap();
+    let db = dir.path().join("4da.db");
+    // A scan of this file would quarantine it: an untouched file proves that
+    // no scan and no recovery ran before the window.
+    std::fs::write(&db, b"this is not a sqlite database").unwrap();
+    let verified = NOW - 43 * 3600;
+    write_marker(&db, verified);
+
+    let outcome = preflight_with(&db, OWN_PID, NOW, &nobody_alive, Opener::Gui);
+
+    assert_eq!(
+        outcome.recovery,
+        CorruptionRecovery::CheckSkipped {
+            verified_at_unix: verified
+        },
+        "to the caller a deferred check is a skipped one"
+    );
+    assert!(outcome.deferred_check_owed);
+    assert_eq!(
+        std::fs::read(&db).unwrap(),
+        b"this is not a sqlite database"
+    );
+    assert_eq!(
+        read_marker(&db).unwrap().map(|m| m.verified_at),
+        Some(verified),
+        "deferring neither refreshes nor removes the marker"
+    );
+}
+
+#[test]
+fn engine_start_with_a_stale_marker_still_blocks_on_the_check() {
+    let dir = tempdir().unwrap();
+    let db = healthy_db(dir.path());
+    write_marker(&db, NOW - 43 * 3600);
+
+    let outcome = preflight_with(&db, OWN_PID, NOW, &nobody_alive, Opener::Engine);
+
+    assert_eq!(outcome.recovery, CorruptionRecovery::Healthy);
+    assert!(!outcome.deferred_check_owed);
+    assert_eq!(read_marker(&db).unwrap().unwrap().verified_at, NOW);
+}
+
+#[test]
+fn gui_start_still_blocks_for_every_reason_other_than_a_stale_marker() {
+    // No marker.
+    let dir = tempdir().unwrap();
+    let db = healthy_db(dir.path());
+    let outcome = preflight_with(&db, OWN_PID, NOW, &nobody_alive, Opener::Gui);
+    assert_eq!(outcome.recovery, CorruptionRecovery::Healthy);
+    assert!(!outcome.deferred_check_owed);
+    assert_eq!(read_marker(&db).unwrap().unwrap().verified_at, NOW);
+
+    // A stale marker AND a dead opener: the unclean exit decides.
+    write_marker(&db, NOW - 43 * 3600);
+    let crashed = dir.path().join("4da.db.session.77");
+    std::fs::write(&crashed, "0").unwrap();
+    let later = NOW + 60;
+    let outcome = preflight_with(&db, OWN_PID, later, &nobody_alive, Opener::Gui);
+    assert_eq!(outcome.recovery, CorruptionRecovery::Healthy);
+    assert!(!outcome.deferred_check_owed);
+    assert_eq!(read_marker(&db).unwrap().unwrap().verified_at, later);
+    assert!(!crashed.exists());
+
+    // An unreadable marker.
+    std::fs::write(marker_path(&db), "garbage").unwrap();
+    let outcome = preflight_with(&db, OWN_PID, later, &nobody_alive, Opener::Gui);
+    assert_eq!(outcome.recovery, CorruptionRecovery::Healthy);
+    assert!(!outcome.deferred_check_owed);
+}
+
+#[test]
+fn a_deferred_gui_start_still_scans_when_the_open_then_fails() {
+    let dir = tempdir().unwrap();
+    let db = dir.path().join("4da.db");
+    std::fs::write(&db, b"corrupt").unwrap();
+    write_marker(&db, NOW - 43 * 3600);
+    let outcome = preflight_with(&db, OWN_PID, NOW, &nobody_alive, Opener::Gui);
+    assert!(matches!(
+        outcome.recovery,
+        CorruptionRecovery::CheckSkipped { .. }
+    ));
+
+    // `state.rs` takes this path when `Database::new` fails after a skip.
+    let late = verify_after_open_failure(&db);
+    assert!(
+        matches!(late, CorruptionRecovery::QuarantinedNoBackup { .. }),
+        "got {late:?}"
+    );
+    assert!(!marker_path(&db).exists());
+}
+
 // ---- unclean-exit detection -----------------------------------------------
 
 #[test]
@@ -137,7 +269,7 @@ fn first_start_checks_and_writes_marker_then_next_start_skips() {
     let db = healthy_db(dir.path());
 
     assert_eq!(
-        preflight_with(&db, OWN_PID, NOW, &nobody_alive),
+        engine_preflight(&db, OWN_PID, NOW, &nobody_alive),
         CorruptionRecovery::Healthy
     );
     let marker = read_marker(&db)
@@ -146,7 +278,7 @@ fn first_start_checks_and_writes_marker_then_next_start_skips() {
     assert_eq!(marker.verified_at, NOW);
 
     assert_eq!(
-        preflight_with(&db, OWN_PID, NOW + 600, &nobody_alive),
+        engine_preflight(&db, OWN_PID, NOW + 600, &nobody_alive),
         CorruptionRecovery::CheckSkipped {
             verified_at_unix: NOW
         }
@@ -154,7 +286,7 @@ fn first_start_checks_and_writes_marker_then_next_start_skips() {
     // A day later it checks again and refreshes the marker.
     let later = NOW + MAX_CHECK_AGE_SECS + 1;
     assert_eq!(
-        preflight_with(&db, OWN_PID, later, &nobody_alive),
+        engine_preflight(&db, OWN_PID, later, &nobody_alive),
         CorruptionRecovery::Healthy
     );
     assert_eq!(read_marker(&db).unwrap().unwrap().verified_at, later);
@@ -165,20 +297,20 @@ fn unclean_exit_forces_the_check_and_consumes_the_session_file() {
     let dir = tempdir().unwrap();
     let db = healthy_db(dir.path());
     assert_eq!(
-        preflight_with(&db, OWN_PID, NOW, &nobody_alive),
+        engine_preflight(&db, OWN_PID, NOW, &nobody_alive),
         CorruptionRecovery::Healthy
     );
     let crashed = dir.path().join("4da.db.session.77");
     std::fs::write(&crashed, "0").unwrap();
 
     assert_eq!(
-        preflight_with(&db, OWN_PID, NOW + 60, &nobody_alive),
+        engine_preflight(&db, OWN_PID, NOW + 60, &nobody_alive),
         CorruptionRecovery::Healthy,
         "a dead opener's session file must force the scan"
     );
     assert!(!crashed.exists(), "a completed check consumes the evidence");
     assert!(matches!(
-        preflight_with(&db, OWN_PID, NOW + 120, &nobody_alive),
+        engine_preflight(&db, OWN_PID, NOW + 120, &nobody_alive),
         CorruptionRecovery::CheckSkipped { .. }
     ));
 }
@@ -187,13 +319,13 @@ fn unclean_exit_forces_the_check_and_consumes_the_session_file() {
 fn a_live_concurrent_opener_does_not_force_the_check() {
     let dir = tempdir().unwrap();
     let db = healthy_db(dir.path());
-    preflight_with(&db, OWN_PID, NOW, &nobody_alive);
+    engine_preflight(&db, OWN_PID, NOW, &nobody_alive);
     let gui = dir.path().join("4da.db.session.900");
     std::fs::write(&gui, "0").unwrap();
 
     let gui_alive = |pid: u32| pid == 900;
     assert!(matches!(
-        preflight_with(&db, OWN_PID, NOW + 60, &gui_alive),
+        engine_preflight(&db, OWN_PID, NOW + 60, &gui_alive),
         CorruptionRecovery::CheckSkipped { .. }
     ));
     assert!(
@@ -208,7 +340,7 @@ fn failed_check_never_writes_the_marker() {
     let db = dir.path().join("4da.db");
     std::fs::write(&db, b"this is not a sqlite database").unwrap();
 
-    let verdict = preflight_with(&db, OWN_PID, NOW, &nobody_alive);
+    let verdict = engine_preflight(&db, OWN_PID, NOW, &nobody_alive);
     assert!(
         matches!(verdict, CorruptionRecovery::QuarantinedNoBackup { .. }),
         "got {verdict:?}"
@@ -228,7 +360,7 @@ fn failed_check_removes_a_previously_good_marker() {
     // Fresh marker, but a crashed opener forces the scan.
     std::fs::write(dir.path().join("4da.db.session.5"), "0").unwrap();
 
-    let verdict = preflight_with(&db, OWN_PID, NOW, &nobody_alive);
+    let verdict = engine_preflight(&db, OWN_PID, NOW, &nobody_alive);
     assert!(!matches!(
         verdict,
         CorruptionRecovery::Healthy | CorruptionRecovery::CheckSkipped { .. }
@@ -254,7 +386,7 @@ fn missing_database_clears_any_marker() {
     let db = dir.path().join("4da.db");
     std::fs::write(marker_path(&db), "v1 1 0").unwrap();
     assert_eq!(
-        preflight_with(&db, OWN_PID, NOW, &nobody_alive),
+        engine_preflight(&db, OWN_PID, NOW, &nobody_alive),
         CorruptionRecovery::NoExistingDb
     );
     assert!(!marker_path(&db).exists());
@@ -277,7 +409,7 @@ fn lock_contention_writes_no_marker_and_keeps_unclean_evidence() {
     let crashed = dir.path().join("4da.db.session.8");
     std::fs::write(&crashed, "0").unwrap();
 
-    let verdict = preflight_with(&db, OWN_PID, NOW, &nobody_alive);
+    let verdict = engine_preflight(&db, OWN_PID, NOW, &nobody_alive);
     assert!(
         matches!(verdict, CorruptionRecovery::RecoveryFailed { .. }),
         "got {verdict:?}"
