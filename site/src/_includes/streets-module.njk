@@ -130,6 +130,11 @@
 
 </head>
 <body>
+{# This layout does not extend base.njk, so it needs its own copy of the switch
+   base.njk carries: without it Cloudflare's email obfuscation rewrites example
+   addresses and `package@version` strings in the course text into
+   "[email protected]" links. #}
+<!--email_off-->
   <nav class="nav">
     <div class="nav-inner">
       <div class="nav-brand"><a href="/streets">STREETS <span>by 4DA</span></a></div>
@@ -181,5 +186,6 @@
     <a href="/terms">Terms</a>
     <div style="margin-top: 12px;">Free on the open web. No email. No account. For the streets.</div>
   </footer>
+<!--/email_off-->
 </body>
 </html>

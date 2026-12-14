@@ -1,7 +1,7 @@
 {
   "name": "4da",
-  "displayName": "4DA — Developer Operating System",
-  "description": "Developer intelligence signals, dependency alerts, and security monitoring — privately, locally.",
+  "displayName": "4DA",
+  "description": "Early build, not published. Dependency versions and advisories from the 4DA MCP server on your import lines.",
   "version": "0.1.0",
   "publisher": "4da-systems",
   "license": "FSL-1.1-Apache-2.0",

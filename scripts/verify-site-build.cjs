@@ -18,8 +18,21 @@
  *   - deps missing, site/ unchanged  -> explicit "skipped: site deps not installed"
  *                                       line. Nothing this push touches can break it.
  *
+ *   After a build that wrote pages it also reads the output and fails when a
+ *   canonical link, an og:url or a sitemap <loc> names a URL the site does not
+ *   answer 200 at. Cloudflare Pages serves X/index.html at /X/ and redirects /X
+ *   there, and serves X.html at /X. On 2026-12-14 the download and MCP pages
+ *   carried the redirecting form as their canonical, and the sitemap listed
+ *   three redirecting URLs and none of the docs pages.
+ *
+ *   It also reads the built /.well-known/security.txt: a passed or unreadable
+ *   Expires time fails the step (the file is void from that moment, RFC 9116),
+ *   and the last 30 days before it print a warning.
+ *
  * Usage: node scripts/verify-site-build.cjs [--site-changed]
- * Exit 0 = built (or explicitly skipped), 1 = build failed or wrote 0 files.
+ * Exit 0 = built (or explicitly skipped), 1 = build failed, wrote 0 files, a
+ *          canonical / og:url / sitemap URL is not a served one, or security.txt
+ *          has expired.
  */
 'use strict';
 
@@ -41,6 +54,136 @@ function parseWrittenCount(output) {
 function decide({ depsInstalled, siteChanged }) {
   if (depsInstalled) return 'build';
   return siteChanged ? 'install-then-build' : 'skip';
+}
+
+const ORIGIN = 'https://4da.ai';
+
+/**
+ * The path Cloudflare Pages answers 200 at for a built file (clean URLs):
+ * index.html -> /, a/index.html -> /a/, a.html -> /a. `rel` uses forward slashes.
+ */
+function servedPath(rel) {
+  if (rel === 'index.html') return '/';
+  if (rel.endsWith('/index.html')) return `/${rel.slice(0, -'index.html'.length)}`;
+  return `/${rel.slice(0, -'.html'.length)}`;
+}
+
+/** https://4da.ai and https://4da.ai/ are one URL. */
+function normaliseUrl(url) {
+  return url === ORIGIN ? `${ORIGIN}/` : url;
+}
+
+function tagAttribute(html, tagPattern, attribute) {
+  const tag = html.match(tagPattern);
+  if (!tag) return null;
+  const value = tag[0].match(new RegExp(`${attribute}="([^"]*)"`));
+  return value ? value[1] : null;
+}
+
+/**
+ * Checks every built page's canonical and og:url, and every sitemap <loc>,
+ * against the URLs the build is served at. Returns a list of problems.
+ *
+ * A page marked noindex may name another served page as its canonical (the
+ * /download/<platform>/ redirect pages point at /download/). An indexable page
+ * must name itself. The sitemap may list only served, indexable pages.
+ *
+ * pages: [{ rel: 'download/index.html', html: '...' }], sitemapXml: string | null
+ */
+function auditUrls(pages, sitemapXml) {
+  const problems = [];
+  const served = new Map();
+  for (const page of pages) {
+    const noindex = /<meta name="robots" content="[^"]*noindex/i.test(page.html);
+    served.set(ORIGIN + servedPath(page.rel), { ...page, noindex });
+  }
+  for (const [url, page] of served) {
+    const links = [
+      ['canonical', tagAttribute(page.html, /<link\b[^>]*\brel="canonical"[^>]*>/i, 'href')],
+      ['og:url', tagAttribute(page.html, /<meta\b[^>]*\bproperty="og:url"[^>]*>/i, 'content')],
+    ];
+    for (const [name, value] of links) {
+      if (value === null) continue;
+      const target = normaliseUrl(value);
+      if (!served.has(target)) {
+        problems.push(`${page.rel}: ${name} is ${value}, which this site does not serve (the page is served at ${url})`);
+      } else if (target !== url && !page.noindex) {
+        problems.push(`${page.rel}: ${name} is ${value}, another page (this one is served at ${url})`);
+      }
+    }
+  }
+  if (sitemapXml !== null) {
+    for (const match of sitemapXml.matchAll(/<loc>([^<]*)<\/loc>/g)) {
+      const page = served.get(normaliseUrl(match[1]));
+      if (!page) {
+        problems.push(`sitemap.xml: ${match[1]} is not a URL this site serves (it redirects or does not exist)`);
+      } else if (page.noindex) {
+        problems.push(`sitemap.xml: ${match[1]} is marked noindex`);
+      }
+    }
+  }
+  return problems;
+}
+
+/** Reads every built .html file under `outDir` as { rel, html }. */
+function readBuiltPages(outDir) {
+  const pages = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.html')) {
+        pages.push({
+          rel: path.relative(outDir, full).split(path.sep).join('/'),
+          html: fs.readFileSync(full, 'utf8'),
+        });
+      }
+    }
+  };
+  walk(outDir);
+  return pages;
+}
+
+function auditBuiltSite(outDir) {
+  const sitemap = path.join(outDir, 'sitemap.xml');
+  return auditUrls(
+    readBuiltPages(outDir),
+    fs.existsSync(sitemap) ? fs.readFileSync(sitemap, 'utf8') : null,
+  );
+}
+
+const SECURITY_TXT = path.join('.well-known', 'security.txt');
+
+/**
+ * security.txt (RFC 9116) is void once its Expires time has passed, and the RFC
+ * asks for a time under a year ahead. A passed or unreadable date is a problem;
+ * the last 30 days are a warning, so the date is moved before it lapses.
+ */
+function auditSecurityTxt(text, now = new Date()) {
+  const problems = [];
+  const warnings = [];
+  if (!/^Contact:\s*\S+/m.test(text)) problems.push('security.txt has no Contact line');
+  const expires = (text.match(/^Expires:\s*(\S+)\s*$/m) || [])[1];
+  if (!expires || Number.isNaN(Date.parse(expires))) {
+    problems.push('security.txt has no readable Expires line');
+    return { problems, warnings };
+  }
+  const days = (Date.parse(expires) - now.getTime()) / 86_400_000;
+  const where = 'site/src/.well-known/security.txt';
+  if (days <= 0) problems.push(`security.txt expired on ${expires}: set a new Expires time in ${where}`);
+  else if (days > 366) problems.push(`security.txt Expires (${expires}) is more than a year ahead: RFC 9116 asks for less`);
+  else if (days <= 30) warnings.push(`security.txt expires in ${Math.ceil(days)} day(s), on ${expires}: set a new Expires time in ${where}`);
+  return { problems, warnings };
+}
+
+/** Checks the built security.txt when the site has one in src/. */
+function auditBuiltSecurityTxt(outDir, siteDir, now = new Date()) {
+  if (!fs.existsSync(path.join(siteDir, 'src', SECURITY_TXT))) return { problems: [], warnings: [] };
+  const built = path.join(outDir, SECURITY_TXT);
+  if (!fs.existsSync(built)) {
+    return { problems: ['security.txt is in site/src/.well-known/ but was not copied to the build (check the passthrough in site/eleventy.config.js)'], warnings: [] };
+  }
+  return auditSecurityTxt(fs.readFileSync(built, 'utf8'), now);
 }
 
 function eleventyBin(siteDir) {
@@ -77,7 +220,24 @@ function buildSite(siteDir) {
       );
       return 1;
     }
-    console.log(`Site build OK: wrote ${written} files.`);
+    const problems = auditBuiltSite(out);
+    if (problems.length > 0) {
+      for (const problem of problems) console.error(`  ${problem}`);
+      console.error(
+        `Site build wrote ${written} files, but ${problems.length} canonical / og:url / sitemap ` +
+          'URL(s) are not the form the site serves. Use /X/ for a page built to X/index.html ' +
+          'and /X for a page built to X.html.',
+      );
+      return 1;
+    }
+    const securityTxt = auditBuiltSecurityTxt(out, siteDir);
+    for (const warning of securityTxt.warnings) console.warn(`  warning: ${warning}`);
+    if (securityTxt.problems.length > 0) {
+      for (const problem of securityTxt.problems) console.error(`  ${problem}`);
+      console.error(`Site build wrote ${written} files, but security.txt needs attention.`);
+      return 1;
+    }
+    console.log(`Site build OK: wrote ${written} files; canonical, og:url and sitemap URLs are all served forms.`);
     return 0;
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
@@ -116,4 +276,4 @@ if (require.main === module) {
   process.exit(main(process.argv.slice(2)));
 }
 
-module.exports = { parseWrittenCount, decide };
+module.exports = { parseWrittenCount, decide, servedPath, auditUrls, auditBuiltSite, auditSecurityTxt };

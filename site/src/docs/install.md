@@ -4,7 +4,9 @@ eyebrow: "Start"
 title: "Install — 4DA Docs"
 description: "Download 4DA for Windows, macOS, or Linux, run the MCP server, or build from source."
 permalink: "/docs/install/"
-templateEngineOverride: md
+# Templated, unlike the other docs pages: the installer sizes below come from
+# _data/release.js, so they cannot drift from the home and download pages.
+templateEngineOverride: njk,md
 ---
 
 # Install
@@ -13,11 +15,13 @@ templateEngineOverride: md
 
 Pre-built binaries — no Rust toolchain required.
 
-| Platform | Download | Auto-updates |
-|---|---|:---:|
-| **Windows** | [`.exe` installer](https://github.com/4DA-Systems/4DA/releases/latest) | Yes |
-| **macOS** | [`.dmg` (Apple Silicon & Intel)](https://github.com/4DA-Systems/4DA/releases/latest) | Yes |
-| **Linux** | [`.AppImage` / `.deb`](https://github.com/4DA-Systems/4DA/releases/latest) | Notified; you install the new package |
+| Platform | Download | Size (v{{ release.version }}) | Auto-updates |
+|---|---|---|:---:|
+| **Windows** | [`.exe` installer](https://github.com/4DA-Systems/4DA/releases/latest) | {{ release.files.win.size }} | Yes |
+| **macOS** | [`.dmg` (Apple Silicon & Intel)](https://github.com/4DA-Systems/4DA/releases/latest) | {{ release.files.macArm.size }} Apple Silicon, {{ release.files.macIntel.size }} Intel | Yes |
+| **Linux** | [`.AppImage` / `.deb` / `.rpm`](https://github.com/4DA-Systems/4DA/releases/latest) | {{ release.files.linuxAppImage.size }} AppImage, {{ release.files.linuxDeb.size }} `.deb`, {{ release.files.linuxRpm.size }} `.rpm` | Notified; you install the new package |
+
+The search model is not in the installer. It is downloaded once (about 260 MB, every file checked against a pinned SHA-256) the first time you turn on interests or run a natural-language search; everything the dependency engine does works without it.
 
 Every release publishes `SHASUMS256.txt` and per-file `.sha256` sidecars so you can verify the binary before you run it. The app checks GitHub Releases for a new version a few seconds after it starts, every 6 hours while it runs, and when you come back to its window. On Windows and macOS it downloads the update (showing progress), verifies its minisign signature and restarts into the new version. On Linux it tells you a new version is out and links to the release, because a `.deb` or `.rpm` install cannot be replaced from inside the app.
 
@@ -46,7 +50,7 @@ No API keys. No accounts. No desktop app required. See **[MCP server & agents](/
 
 Disk use grows with your corpus: an active install's database reaches a couple of GB, each schema migration keeps up to 2 full database backups, and caches and models add about 1 GB. The data-retention setting (default 30 days, adjustable 7–365) bounds how long items are kept.
 
-Supported: Windows 10 (1803+) / 11, macOS 10.15+, Ubuntu 22.04+ (WebKitGTK 4.1). Installers are about 40–50 MB; the Linux AppImage is about 120 MB because it carries its own WebKitGTK. The local embedding model is not in the installer: it is downloaded once (about 260 MB, every file checked against a pinned SHA-256) only when you turn on interests or run a natural-language search. Everything the dependency engine does works without it.
+Supported: Windows 10 (1803+) / 11, macOS 10.15+, Ubuntu 22.04+ (WebKitGTK 4.1). The AppImage is the largest download because it carries its own WebKitGTK; it needs FUSE 2 to start.
 
 > **Linux, v1.0.4:** if 4DA exits with "Missing required system libraries", the check that prints it is wrong in two cases, both fixed in the next release. The `.deb` on Debian: start it with `PATH="$PATH:/usr/sbin:/sbin" fourda`. The AppImage on a system without WebKitGTK: `sudo apt install libwebkit2gtk-4.1-0` (Fedora: `sudo dnf install webkit2gtk4.1`). Details: [LINUX.md](https://github.com/4DA-Systems/4DA/blob/main/LINUX.md).
 

@@ -3,19 +3,28 @@ permalink: "/sitemap.xml"
 eleventyExcludeFromCollections: true
 ---
 <?xml version="1.0" encoding="UTF-8"?>
+{#- Every <loc> is the form the page answers 200 at, never a form that redirects.
+    A page built to X/index.html is served at /X/ (and /X redirects there); a page
+    built to X.html is served at /X. scripts/verify-site-build.cjs checks each one
+    against the built output before a push. #}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://4da.ai/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://4da.ai/streets</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
 {%- for p in collections.streetsModule %}
   <url><loc>https://4da.ai{{ p.url }}</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
 {%- endfor %}
-  <url><loc>https://4da.ai/download</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://4da.ai/download/</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+{%- for section in docs.sections %}
+{%- for item in section.items %}
+  <url><loc>https://4da.ai{{ item.url }}</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+{%- endfor %}
+{%- endfor %}
   <url><loc>https://4da.ai/writing/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://4da.ai/writing/retiring-a-claim-we-could-not-measure/</loc><changefreq>yearly</changefreq><priority>0.7</priority></url>
   <url><loc>https://4da.ai/writing/where-vulnerability-data-comes-from/</loc><changefreq>yearly</changefreq><priority>0.7</priority></url>
   <url><loc>https://4da.ai/writing/rust-on-tauri-at-production-scale/</loc><changefreq>yearly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://4da.ai/mcp</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://4da.ai/scan</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://4da.ai/mcp/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://4da.ai/scan/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://4da.ai/signal</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://4da.ai/framework</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://4da.ai/merch</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>

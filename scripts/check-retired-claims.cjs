@@ -10,6 +10,12 @@
  * regenerating — from old copy, from translations, or from an LLM that read
  * a stale doc.
  *
+ * Two later families make the same promise in other words and are banned with
+ * it: the interaction-learning family ("learns from your activity", "train the
+ * system", 2026-08-23) and the compound-knowledge family ("compounds
+ * knowledge", "the Compound Knowledge Thesis", "intelligence that deepens ...
+ * over time", "the learning pipeline that is the entire product", 2026-12-15).
+ *
  * What still PASSES:
  *   - "Yesterday's noise becomes tomorrow's signal" — true (corpus
  *     re-judging); deliberately NOT a banned pattern.
@@ -18,6 +24,9 @@
  *     MCP tool measures realized outcomes and is a published API name.
  *   - Historical-record files that quote the retired claims in order to
  *     document their retirement (path allowlist below).
+ *   - "compound" about anything other than what 4DA knows: "compound
+ *     interest", "Consequences Compound" (wisdom principle W-1), "decision
+ *     debt compounds". The STREETS course is excluded by path.
  *
  * Escape hatch: `retired-ok: <reason>` in a comment on the line or the line
  * above. Reserved for quoting the claim as history — never for making it.
@@ -57,6 +66,24 @@ const PATTERNS = [
   /helps?\s+4DA\s+learn\s+user\s+preferences/i,
   /learn(ed)?\s+preferences?\s+from\s+past\s+interactions/i,
   /learned\s+preferences?\s+from\s+user\s+behaviou?r/i,
+  // Compound-knowledge family (2026-12-15, public-surface sweep). The same
+  // retired promise under a noun the original family did not name: the
+  // framework page argued a "Compound Knowledge Thesis" ("software that
+  // compounds knowledge privately", "intelligence that deepens for a specific
+  // user over time") for nine months after AD-030, and a published post called
+  // feedback capture "the learning pipeline that is the entire product". None
+  // of it was ever measured (AD-029), and the product is the dependency engine
+  // (AD-054).
+  /compound(s|ed|ing)?[\s-]+((your|their|its|our|the|private|personal|local)\s+)?knowledge/i,
+  /knowledge\s+(that\s+|which\s+)?compound(s|ed|ing)?\b/i,
+  /compound(ing)?\s+thesis/i,
+  /compound,\s+don['’]t\s+aggregate/i,
+  /local\s+systems?\s+compound/i,
+  /(intelligence|knowledge|understanding)\s+(that\s+|which\s+)?deepens?\b/i,
+  /deepens?\s+(\S+\s+){0,6}over\s+time/i,
+  /deepens?\s+(with\s+(use|time|every)|the\s+longer|every\s+day)/i,
+  /systems?\s+that\s+deepens?\s+for/i,
+  /learning\s+(pipeline|loop|engine|system)\s+(that\s+|which\s+)?is\s+the\s+((entire|whole|core)\s+)?product/i,
 ];
 
 // Code identifiers that legitimately contain banned substrings.
@@ -83,6 +110,15 @@ const EXCLUDE = [
   /[\\/]__tests__[\\/]/,
 ];
 
+/** Pure decision (exported for tests): is this tracked path one the gate reads? */
+function isScanned(file) {
+  return (
+    /\.(md|njk|json|html|ts|tsx|js|cjs|rs|toml)$/.test(file) &&
+    !EXCLUDE.some((re) => re.test(file)) &&
+    !ALLOWLIST.some((re) => re.test(file))
+  );
+}
+
 function trackedFiles() {
   // src-tauri/src is in scope because backend .rs files carry user-facing
   // strings (autopsy recommendations, notifications) — the 2026-08-23 finding
@@ -96,9 +132,7 @@ function trackedFiles() {
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean)
-    .filter((f) => /\.(md|njk|json|html|ts|tsx|js|cjs|rs|toml)$/.test(f))
-    .filter((f) => !EXCLUDE.some((re) => re.test(f)))
-    .filter((f) => !ALLOWLIST.some((re) => re.test(f)));
+    .filter(isScanned);
 }
 
 /** Pure decision (exported for tests): does this line make a retired claim? */
@@ -149,7 +183,7 @@ function main() {
   console.log('[check-retired-claims] OK — no retired promise language on user-facing surfaces.');
 }
 
-module.exports = { PATTERNS, isRetiredClaim, scanText };
+module.exports = { PATTERNS, isRetiredClaim, isScanned, scanText };
 
 if (require.main === module) {
   main();

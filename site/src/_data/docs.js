@@ -14,7 +14,7 @@ export default {
     {
       title: "How it works",
       items: [
-        { url: "/docs/how-it-works/", label: "The scoring engine" },
+        { url: "/docs/how-it-works/", label: "From lockfile to fix" },
         { url: "/docs/sources/", label: "Sources" },
         { url: "/docs/scoring/", label: "The scoring axes" },
         { url: "/docs/privacy/", label: "Privacy & BYOK" },

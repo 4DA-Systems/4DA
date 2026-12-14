@@ -1,110 +1,83 @@
-# 4DA — Developer Intelligence in Your Editor
+# 4DA for VS Code
 
-> All signal. No feed. Privacy-first developer intelligence directly in VS Code.
+4DA knows every dependency on your machine and tells you — and your coding agent — what changed and exactly what to run. Privately, locally.
 
-4DA surfaces the developer signals that matter to *you* -- security advisories, breaking changes, trending tools, and tech shifts -- scored against your actual tech stack and interests. No algorithmic feeds, no social noise. Just signal.
+This folder holds an early VS Code extension meant to bring that into the editor: the installed and latest version of a package when you hover its import line, and a squiggle on an import whose installed version has a known advisory.
 
-![4DA Status Bar](https://4da.ai/vscode/status-bar.png)
+## Status: early, not published, not ready to use
 
-## Features
+The extension is not on the VS Code Marketplace or Open VSX, and there is no built download. Treat this folder as source for contributors.
 
-### Status Bar -- Signal Count
+A check on 15 December 2026 (VS Code 1.120 on Windows, `@4da/mcp-server` 6.7.1) found four gaps that stop it showing real data:
 
-4DA shows the number of relevant signals in your status bar. Click to open the signal panel.
+1. **The server does not start.** The extension starts the MCP server with VS Code's own executable but does not set `ELECTRON_RUN_AS_NODE`, so the executable opens VS Code instead of running the server.
+2. **The server is not pointed at your project.** The extension passes it neither the open folder nor a working directory. On Windows the extension process runs in VS Code's install folder, so that folder is what the server would read.
+3. **Advisories are read from the wrong field.** The extension reads `vulnerabilities` from `vulnerability_scan`; the server's default answer lists them under `vulnerable_packages`.
+4. **"No known issues" appears when nothing was checked.** A hover prints that line whenever it has no advisories to list, including when the server is not connected. Do not rely on it.
 
-- Color-coded by severity: white = normal, yellow = security warning
-- Updates automatically every 5 minutes (configurable)
-- Shows a shield icon when security alerts are active
+What works today:
 
-### Signal Panel
+- **In your coding agent:** the 4DA MCP server, one command to add. See [4da.ai/mcp](https://4da.ai/mcp/) or the [server's README](https://github.com/4DA-Systems/4da-mcp-server).
+- **On your desktop:** the [4DA app](https://4da.ai/download/).
 
-View your top developer signals without leaving the editor. Open the 4DA sidebar to see your personalized intelligence feed.
+## What it is meant to do
 
-- Signals scored against YOUR tech stack and interests using PASIFA scoring
-- Color-coded badges: `SEC` (security), `BRK` (breaking change), `NEW` (tool discovery), `TRD` (tech trend), `LRN` (learning)
-- Click any signal to open the full article in your browser
-- Matte black design matching the 4DA desktop aesthetic
+| Surface | What it shows | Where the data comes from |
+|---------|---------------|---------------------------|
+| Hover on an import line | The package, its installed and latest version, each advisory with its id and severity, and a link to the registry page | The MCP server's `dependency_health` and `vulnerability_scan` tools, which need no desktop app |
+| Squiggle on an import line | One entry per advisory: critical as an error, high and medium as a warning, low as information. Only the first 100 lines of the open file are read | The same two tools |
+| Status bar item and sidebar panel | A count and a list of the desktop app's signals, with a shield icon when one is a security alert or a breaking change | `get_actionable_signals`, which reads the 4DA desktop app's data, so there is nothing to show without the app |
 
-### Import Hover Intelligence
+Import lines are recognised in TypeScript and JavaScript (`import`, `from`, and `require()` for hovers), Python (`import`, `from`), Rust (`use name::`) and, for hovers only, Go. The name on the import line is taken as the package name, so a Python package whose import name differs from its PyPI name is not matched.
 
-Hover over any import statement to see dependency intelligence inline.
+## Build it
 
-- Current version installed in your project
-- Active security advisories with CVE identifiers
-- Breaking change alerts from your signal feed
-- Works with **TypeScript**, **JavaScript**, **Python**, **Rust**, and **Go** imports
+```bash
+cd editors/vscode/4da
+npm ci
+npm run compile        # TypeScript to dist/
+npx vsce package       # writes 4da-0.1.0.vsix
+```
 
-### Inline Diagnostics
+To load it from source without packaging, start VS Code with `--extensionDevelopmentPath` set to this folder.
 
-Security and dependency alerts appear as squiggles directly on your import statements.
+The extension looks for the MCP server's `dist/index.js` in this order and uses the first one that exists:
 
-- **Red squiggle**: Critical CVE or security vulnerability in your dependency
-- **Yellow squiggle**: High/medium severity advisory or breaking change
-- **Blue info**: Low severity or informational alert
-- Diagnostics update automatically when manifest files change (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, etc.)
+1. `4da.mcpServerPath` in your user settings (a path ending in `.js`; workspace settings are ignored)
+2. The `FOURDA_MCP_SERVER` environment variable
+3. A global npm install (`npm install -g @4da/mcp-server`) in npm's default global folder
+4. `4da/mcp-server` under the app data folder
+5. A checkout of [4da-mcp-server](https://github.com/4DA-Systems/4da-mcp-server) next to this repository
 
-## Requirements
+Running the server with `npx`, as the main README does, does not put it in any of these places.
 
-**Recommended**: Install [4DA Desktop](https://4da.ai) for full intelligence with 12+ content sources and PASIFA relevance scoring.
-
-**Standalone**: The extension works without 4DA Desktop installed. If the MCP server is not available, it runs in degraded mode -- no errors, just no signal data until connected.
-
-### Supported Languages
-
-| Language | Import Detection | Ecosystem |
-|----------|-----------------|-----------|
-| TypeScript / JavaScript | `import`, `require()` | npm |
-| Python | `import`, `from ... import` | pip |
-| Rust | `use crate::` | cargo |
-| Go | `import "..."` | go |
-| Ruby | File watching only | gem |
-
-## Getting Started
-
-1. Install the extension from the VS Code Marketplace
-2. Open a project containing `package.json`, `Cargo.toml`, `pyproject.toml`, or `go.mod`
-3. The status bar shows your signal count automatically
-4. Hover over import statements for dependency intelligence
-5. Open the 4DA sidebar panel for your personalized signal feed
-
-## Extension Settings
+## Settings
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| `4da.showStatusBar` | Show signal count in the status bar | `true` |
-| `4da.refreshInterval` | Signal refresh interval in seconds | `300` |
-| `4da.mcpServerPath` | Custom path to the MCP server (user settings only) | Auto-detected |
+| `4da.showStatusBar` | Declared, but not read yet: the status bar item is always shown | `true` |
+| `4da.refreshInterval` | Seconds between refreshes (read when the extension starts) | `300` |
+| `4da.mcpServerPath` | Path to the MCP server's `dist/index.js` (user settings only) | Found automatically |
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `4DA: Show Signals` | Focus the signal panel sidebar |
-| `4DA: Refresh Signals` | Manually refresh all signals, diagnostics, and the panel |
-| `4DA: Open Desktop App` | Open the 4DA desktop application |
-
-## How It Works
-
-The extension communicates with 4DA's MCP server via JSON-RPC over stdio. The MCP server runs locally as a subprocess -- no cloud services, no external API calls from the extension itself.
-
-**Server discovery** (checked in order):
-1. User-configured path in VS Code user settings
-2. `FOURDA_MCP_SERVER` environment variable
-3. Global npm installation (`@4da/mcp-server`)
-4. 4DA app data directory
-5. Development path (relative to extension)
+| `4DA: Show Signals` | Open the signal panel |
+| `4DA: Refresh Signals` | Refresh the status bar, the panel and the squiggles |
+| `4DA: Open Desktop App` | Open the 4DA desktop app |
 
 ## Privacy
 
-4DA is local-first. Your code, dependencies, and project data never leave your machine. The extension communicates exclusively with the 4DA MCP server running on localhost -- no cloud services, no telemetry, no data collection.
+The extension makes no network requests of its own and has no telemetry. It talks to the MCP server it starts on your machine, over that process's standard input and output.
 
-Your API keys (if using 4DA Desktop) are stored locally and never transmitted to any third party.
+The MCP server does use the network: to check your dependencies it sends public package names and versions to OSV.dev and the package registries, and it reads changelogs from GitHub. It does not send source code, and it does not look up packages it recognises as private. "How It Works" in the [server's README](https://github.com/4DA-Systems/4da-mcp-server#how-it-works) says what is sent, and when.
 
 ## Links
 
-- [4DA Desktop](https://4da.ai) -- Full developer intelligence platform
-- [MCP Server](https://www.npmjs.com/package/@4da/mcp-server) -- Use with Claude Code, Cursor, Windsurf
-- [GitHub](https://github.com/4da-systems/4da) -- Source code
+- [4DA](https://4da.ai): the desktop app
+- [@4da/mcp-server](https://www.npmjs.com/package/@4da/mcp-server): the MCP server, for Claude Code, Cursor, Windsurf and other agents
+- [Source](https://github.com/4DA-Systems/4DA)
 
 ## License
 
