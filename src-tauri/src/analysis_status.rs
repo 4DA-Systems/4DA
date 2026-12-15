@@ -87,7 +87,7 @@ pub(crate) async fn run_cached_analysis(app: AppHandle) -> Result<()> {
                 // not survive next to real results.
                 guard.error = None;
                 guard.last_completed_at =
-                    Some(chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string());
+                    Some(crate::analysis_completed::stamp(chrono::Utc::now()));
                 guard.completed = true; // Mark completed LAST — after all data is stored
                 drop(guard);
 
@@ -278,8 +278,7 @@ pub(crate) async fn analyze_cached_content_silent(app: &AppHandle) -> Result<Cyc
             guard.near_misses = crate::types::extract_near_misses(&cycle.results);
             guard.results = Some(cycle.results.clone());
             guard.judged = judged;
-            guard.last_completed_at =
-                Some(chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string());
+            guard.last_completed_at = Some(crate::analysis_completed::stamp(chrono::Utc::now()));
             drop(guard);
             emit_judged(app, judged);
         }

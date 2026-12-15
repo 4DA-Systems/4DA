@@ -160,6 +160,7 @@ mod ai_costs;
 mod alert_triage;
 mod analysis;
 mod analysis_backfill;
+mod analysis_completed;
 mod analysis_curated_carry;
 mod analysis_display_window;
 mod analysis_narration;
