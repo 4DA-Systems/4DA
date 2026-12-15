@@ -363,6 +363,15 @@ The registry release check below does send package names, and stops with Registr
   was NOT CHECKED.
 - **Trigger:** background, at startup, **only if dependencies exist** and the local mirror was last
   synced **> 6 hours ago** (`app_setup.rs`).
+- **Size:** an archive is downloaded whole, never in parts, and only for the ecosystems your
+  projects use. On 2026-12-15 the archives were: npm 224 MB, PyPI 39 MB, Go 13 MB, Packagist 12 MB,
+  RubyGems 5 MB, crates.io 4 MB. A download happens only when a check finds that OSV published a
+  new archive, and OSV republishes through the day (the npm archive at 01:33 and again at 06:48 UTC
+  that day), so a machine that stays on can download the npm archive at each six-hourly check: up
+  to four times a day, about 0.9 GB. On a metered connection, set the environment variable
+  `FOURDA_OSV_MAX_AGE_HOURS` to a whole number of hours above 6 (`24` checks once a day,
+  `osv/sync.rs`); 4DA then also treats its advisory data, and an upgrade plan built from it, as
+  current for that long. The app has no setting for this.
 - **Disable:** the registry rows stop with **Settings → Privacy → Registry lookups** (§2o). The
   archive download is not tied to your data and keeps running; without it advisories go stale and
   4DA says so.
