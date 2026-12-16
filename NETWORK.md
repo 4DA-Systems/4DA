@@ -79,10 +79,11 @@ turned off there (`src-tauri/src/source_enable_commands.rs`, `set_source_enabled
 dependency engine needs them. What they send about your dependencies is controlled instead by
 **Settings → Privacy → Registry lookups** and the private-name rules (§2o).
 
-### 1a. Connectivity pre-check (before every fetch cycle)
+### 1a. Connectivity pre-check (before a fetch into an empty cache)
 
-Before fetching sources, 4DA races a `HEAD` request against five targets and treats the network
-as online as soon as any one succeeds (`src-tauri/src/source_fetching/fetcher.rs`):
+Before the fetch an analysis makes when it finds the local cache empty, 4DA races a `HEAD` request
+against five targets and treats the network as online as soon as any one succeeds
+(`src-tauri/src/source_fetching/fetcher.rs`). Background refreshes (§1b) do not run it:
 
 | Host | Request |
 |---|---|
@@ -92,10 +93,11 @@ as online as soon as any one succeeds (`src-tauri/src/source_fetching/fetcher.rs
 | `1.1.1.1` (Cloudflare) | `HEAD https://1.1.1.1/cdn-cgi/trace` |
 | `httpbin.org` | `HEAD https://httpbin.org/get` |
 
-- **Trigger:** once per analysis cycle, before source fetching begins.
+- **Trigger:** an analysis that has no cached items to score (a first run), before it fetches; the
+  answer is reused for 30 seconds.
 - **Data sent:** `HEAD` only — no body, no user data.
 - **If offline:** 4DA falls back to cached content and keeps working.
-- **Disable:** disabling all sources stops fetch cycles, which stops this check.
+- **Disable:** no setting. It does not run while the cache holds items from the last 7 days.
 
 ### 1b. Content source fetches
 

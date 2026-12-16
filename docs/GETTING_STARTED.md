@@ -99,13 +99,14 @@ Help 4DA understand what you care about:
 
 Choose which external sources to monitor:
 
-| Source | Content | Update Frequency |
-|--------|---------|------------------|
-| Hacker News | Tech news, discussions | Every 5 minutes |
-| arXiv | Academic papers | Every hour |
-| Reddit | Community discussions | Every 10 minutes |
+| Source | Content |
+|--------|---------|
+| Hacker News | Tech news, discussions |
+| arXiv | Academic papers |
+| Reddit | Community discussions |
 
-Enable/disable sources in Settings > Sources.
+Enable/disable sources in Settings > Sources. Sources that are on are read at the check interval
+(10 minutes unless you change it in Settings > Background Updates).
 
 ## Running Your First Analysis
 
