@@ -1,218 +1,74 @@
 # 4DA Features Guide
 
-## Core Features
+4DA knows every dependency on your machine and tells you — and your coding agent — what changed and exactly what to run. Privately, locally.
 
-### Natively Multilingual
+It reads npm, pnpm, Yarn, Bun, Cargo, Python and Go lockfiles today, with early support for Ruby and PHP; Maven, Gradle and .NET projects are not covered yet.
 
-4DA supports 13 languages with full UI translation, content translation, and cross-lingual intelligence.
+This page lists what the app does. The [README](../README.md) has the measurements behind it and the screenshots.
 
-- **13 languages:** English, Arabic, German, Spanish, French, Hindi, Italian, Japanese, Korean, Portuguese (BR), Russian, Turkish, Chinese
-- **Content translation:** Feed titles, descriptions, and briefings translated automatically
-- **Cross-lingual search:** Search in your language, find relevant content in any language
-- **Native briefings:** Your daily briefing is generated in your language, not translated from English
-- **RTL support:** Full right-to-left layout for Arabic
-- **Privacy-first:** Default translation uses local Ollama. Optional: DeepL, Azure, Google Cloud APIs for speed
-- **Zero configuration:** System language auto-detected on first launch
+## What does 4DA find?
 
-See **[Multilingual Guide](MULTILINGUAL.md)** for details.
+Advisories that affect the exact versions you have installed, in every project on the machine.
 
-### Autonomous Context Engine (ACE)
+- An advisory counts when the exact version in your lockfile falls inside its affected range.
+- Dev-only and transitive copies are labelled. A Rust crate your build never compiles on this host is marked unreachable instead of urgent.
+- Malicious-package reports are flagged as "remove or replace", with no version to upgrade to.
+- Lockfiles 4DA cannot read yet are listed as not covered, never silently dropped.
 
-ACE is the intelligence layer at the core of the 4DA framework, understanding your work without manual configuration.
+Advisories come from a local mirror of OSV, re-synced once it is more than six hours old, so matching keeps working offline. A result is called clear only when that mirror is fresh. When it is not, the answer is "unknown".
 
-#### Project Scanning
+## What does it tell you to do?
 
-ACE detects projects by recognizing manifest files:
+Each finding is carried through to a command.
 
-| Manifest | Language/Framework |
-|----------|-------------------|
-| Cargo.toml | Rust |
-| package.json | Node.js/JavaScript |
-| pyproject.toml | Python |
-| go.mod | Go |
-| pom.xml | Java (Maven) |
-| build.gradle | Java/Kotlin (Gradle) |
-| Gemfile | Ruby |
-| composer.json | PHP |
-| pubspec.yaml | Dart/Flutter |
-| CMakeLists.txt | C/C++ |
-| Makefile | Various |
-| Dockerfile | Docker |
+- **The fix target.** The smallest release that clears every known advisory on the package, skipping yanked and deprecated releases and any release that pins a still-vulnerable dependency. A new release waits three days before 4DA suggests it, so a compromised publish can be caught and pulled first.
+- **The fix path.** For a transitive copy, 4DA reads the lockfile edge or the parent's installed manifest to decide whether a lockfile refresh reaches the fix or which direct dependency has to move, and names the command (`pnpm update --depth Infinity`, `npm update`, `yarn up -R`, `cargo update --precise`). When only semver rules are left to go on, it says so.
+- **The Upgrade Plan.** Every fix across your projects in one list, ranked by how many advisories each one clears. Part of Signal.
 
-#### File Watching
+## Where do you read it?
 
-Real-time monitoring of your context directories:
+Three tabs show the same facts.
 
-- Detects file changes with debouncing (prevents spam)
-- Extracts topics from modified files
-- Updates context weights based on recency
-- Persists state across restarts
+| Tab | What it answers |
+|-----|-----------------|
+| **Brief** | "Anything I need to do today?" Computed from your lockfiles, and written by AI if you add a capable model |
+| **Preemption** | The worklist, with the Upgrade Plan. Blind Spots and Knowledge Gaps are views inside it |
+| **Signal** | What changed in your stack: security fixes and releases for the packages you have |
 
-#### Git Analysis
+The morning Brief is prepared at 08:00 local time unless you change it. Notifications can be limited to critical findings and held during quiet hours or while a full-screen app has focus; held notifications are delivered afterwards, never dropped. Closing the window keeps 4DA in the tray. The [Configuration Reference](./CONFIGURATION.md#monitoring) lists these settings.
 
-Extracts context from your Git history:
+## How does a coding agent use it?
 
-- Recent commit messages
-- Changed file patterns
-- Active branches
-- Commit frequency
+Through the MCP server, `@4da/mcp-server`. It is free and Apache-2.0, needs no account, and works without the desktop app.
 
-#### Feedback Signals
+It answers "is this version safe to write?" before an agent edits a manifest, and tells it what an upgrade breaks and which of your files import the package. It has sixteen tools: 11 standalone (`dependency_check`, `upgrade_impact`, `vulnerability_scan`, `upgrade_planner`, `dependency_health`, `what_should_i_know` and more) and 5 that read the desktop app's data.
 
-Uses your interaction signals:
+The install lines are in the [README](../README.md#quick-start). The tool reference is in [4DA-Systems/4da-mcp-server](https://github.com/4DA-Systems/4da-mcp-server#tools).
 
-- **Clicks**: Moderate positive signal
-- **Saves**: Strong positive signal
-- **Dismissals**: Strong negative signal
-- **Ignores**: Weak negative signal
+A command-line tool, `4da`, is a separate download on each release. It reads the desktop app's database: `4da briefing`, `4da signals`, `4da gaps`, `4da health`, `4da status`. Every command takes `--json`.
 
-Your feedback directly influences which topics score higher and which get filtered out.
+## What leaves the machine?
 
-### Multi-Source Analysis
+4DA has no analytics, no telemetry, no crash reporting and no user accounts, and it runs no server that receives your projects or your results. Your source code and file contents never leave the machine.
 
-#### Hacker News
+- From 1.0.4, advisory matching sends nothing about your dependencies: the OSV archive is downloaded and matched on your machine.
+- Release checks send package names, never versions, to the public registries. Settings → Privacy → Registry lookups turns them off, and private package names are never sent.
+- A language model is contacted only if you set one up with your own key (Anthropic, OpenAI or any OpenAI-compatible endpoint), or run one locally with Ollama. API keys are kept in the operating system's credential store.
 
-- Top stories from front page
-- Configurable item limit
-- Extracts story URLs for content analysis
+[NETWORK.md](../NETWORK.md) is the complete list of what 4DA contacts, with source references.
 
-#### arXiv
+## What is optional?
 
-- Latest papers across categories
-- Title and abstract analysis
-- Author metadata preserved
+- **A language model.** The dependency engine needs none. A written Brief needs a Sonnet- or GPT-4-class model with your own key, or a ~70B-class local model through Ollama. Without one, the Brief is computed from the facts, with no AI narration.
+- **Reading developer news ("interests").** 4DA can also read 16 news and community sources: Hacker News, Lobsters, Reddit, Mastodon, Lemmy, Bluesky, DEV, GitHub, Hugging Face, arXiv, Papers with Code, Stack Overflow, Product Hunt, YouTube, X (with your own API key) and any RSS feed. They are off on a new install and serve the engine; the product is the dependency work above.
+- **Other languages.** The interface is available in 13 languages, and titles of fetched items can be translated. The [Multilingual Guide](MULTILINGUAL.md) covers it.
 
-#### Reddit
+## What is free, and what is Signal?
 
-- Configurable subreddits
-- Post titles and self-text
-- Comment summaries available
+Free has no account, no card and no expiry. It includes version-confirmed findings for every project on your machine, each with the version that clears it and how the fix lands; the Brief; security fixes in the Signal tab; the MCP server and the CLI.
 
-### Relevance Scoring
+Signal adds the in-app Upgrade Plan, the full Preemption worklist, releases and breaking changes in the Signal tab, history beyond 30 days, and Blind Spots and Knowledge Gaps. The full lists, the prices and the trial are in the [README](../README.md#pricing).
 
-The unified scoring formula:
+## For developers
 
-```
-combined_score = base_score * affinity_multiplier * (1.0 - anti_penalty)
-```
-
-Where:
-- `base_score` = Semantic similarity to your interests
-- `affinity_multiplier` = 1.0 + (avg_affinity * 0.7), clamped [0.3, 1.7]
-- `anti_penalty` = Sum of anti-topic matches, capped at 0.7
-
-### KNN Search
-
-4DA uses sqlite-vec for efficient vector similarity search:
-
-- O(log n) search complexity
-- Local embeddings via fastembed
-- No external API calls for search
-- Incremental indexing
-
-## Privacy Features
-
-### Local-Only Processing
-
-- All file scanning happens locally
-- Embeddings computed on-device (cloud embeddings only if you explicitly opt in)
-- Database stored locally
-- No telemetry
-
-### BYOK (Bring Your Own Key)
-
-- You provide API keys
-- Keys stored locally only
-- Keys never sent to 4DA servers
-- Full cost transparency
-
-### Data Isolation
-
-- Raw file contents never leave your machine
-- Only item titles and snippets plus a short context profile (dependency names, project labels, git-derived topics) sent to the LLM you configured; never source code or commit messages
-- Option for fully local with Ollama
-
-## System Tray
-
-4DA runs in the background:
-
-- Continuous source monitoring
-- Scheduled analysis jobs
-- System notifications for high-relevance items
-- Quick access to settings
-
-## Health Monitoring
-
-ACE monitors its own health:
-
-- Component status tracking
-- Automatic fallback chains
-- Accuracy metrics
-- Anomaly detection
-
-### Anomaly Detectors
-
-7 built-in detectors:
-
-1. **Sudden Interest Shift** - Detects dramatic topic changes
-2. **Engagement Drop** - Monitors declining interaction rates
-3. **Source Imbalance** - Alerts on source dominance
-4. **Relevance Drift** - Tracks scoring distribution shifts
-5. **Processing Latency** - Monitors analysis speed
-6. **Memory Pressure** - Tracks resource usage
-7. **Context Staleness** - Alerts on outdated context
-
-## Cost Management
-
-### Tracking
-
-- Per-provider cost tracking
-- Daily cost aggregation
-- Usage statistics
-
-### Limits
-
-- Configurable daily cost limits
-- Provider-specific limits
-- Automatic throttling when limits reached
-
-## Digest System
-
-### Email Digests
-
-Schedule daily/weekly digests:
-
-- Top N items by relevance
-- Grouped by source
-- Customizable templates
-
-### Notifications
-
-System notifications for:
-
-- High-relevance items (configurable threshold)
-- Analysis completion
-- Health alerts
-
-## Developer Features
-
-### Tauri Commands
-
-82+ commands exposed for:
-
-- Analysis operations
-- Context management
-- ACE control
-- Settings CRUD
-- Health monitoring
-
-See [API Reference](./API_REFERENCE.md) for details.
-
-### MCP Integration
-
-Memory server for AI agents:
-
-- `remember_decision` / `recall_decisions`
-- `update_state` / `get_state`
-- `search_sessions` / `get_session_messages`
-- `record_metric` / `get_quality_report`
+The interface calls the Rust backend through Tauri commands. They are internal and change between releases; the [API Reference](./API_REFERENCE.md) says where they are defined. To build the app yourself, see [Build from source](./BUILD-FROM-SOURCE.md).
