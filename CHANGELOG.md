@@ -65,6 +65,11 @@ AppImage needs FUSE 2; [LINUX.md](LINUX.md) has the install line for each distri
   Brief after 30 days like every other item instead of coming back.
 - The Brief keeps an escalating chain only when it is tied to a dependency you have
   installed.
+- The morning Brief no longer arrives five minutes late. Its check for a recent analysis
+  could not read the time the analysis had stored, so every morning it ran one more
+  analysis and then waited the full five minutes for a result it already had. The same
+  misreading made the Signal Terminal's status answer (`/api/status`) give a raw timestamp
+  as `last_analysis`, where "5m ago" was meant.
 
 ### Settings
 

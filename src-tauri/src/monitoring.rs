@@ -1492,19 +1492,16 @@ async fn scheduler_loop<R: Runtime>(
             // check_morning_briefing fired before run_scheduled_analysis.
             let mut skip_briefing = false;
             if crate::monitoring_notifications::is_morning_briefing_due(&state) {
+                // Read through analysis_completed: an RFC 3339 parse here never
+                // read the stored form, so every analysis counted as stale and
+                // the brief waited its five ticks every day.
                 let results_are_fresh = {
                     let analysis_state = crate::get_analysis_state().lock();
-                    analysis_state
-                        .last_completed_at
-                        .as_ref()
-                        .map_or(false, |ts| {
-                            chrono::DateTime::parse_from_rfc3339(ts).map_or(false, |completed| {
-                                chrono::Utc::now()
-                                    .signed_duration_since(completed)
-                                    .num_hours()
-                                    < 4
-                            })
-                        })
+                    crate::analysis_completed::completed_within(
+                        analysis_state.last_completed_at.as_deref(),
+                        chrono::Utc::now(),
+                        chrono::Duration::hours(4),
+                    )
                 };
 
                 if !results_are_fresh {

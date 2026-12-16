@@ -392,23 +392,11 @@ async fn api_status(
 
     let total_scanned = guard.results.as_ref().map_or(0, std::vec::Vec::len);
 
-    let last_analysis = guard.last_completed_at.as_ref().map(|ts| {
-        // Parse ISO timestamp and compute relative time
-        if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(ts) {
-            let elapsed = chrono::Utc::now().signed_duration_since(dt);
-            if elapsed.num_minutes() < 1 {
-                "just now".to_string()
-            } else if elapsed.num_minutes() < 60 {
-                format!("{}m ago", elapsed.num_minutes())
-            } else if elapsed.num_hours() < 24 {
-                format!("{}h ago", elapsed.num_hours())
-            } else {
-                format!("{}d ago", elapsed.num_days())
-            }
-        } else {
-            ts.clone()
-        }
-    });
+    // "5m ago" (the stored form was never read here: the raw timestamp was shown).
+    let last_analysis = guard
+        .last_completed_at
+        .as_ref()
+        .map(|ts| crate::analysis_completed::ago(ts, chrono::Utc::now()));
 
     let threshold = crate::get_relevance_threshold();
 
