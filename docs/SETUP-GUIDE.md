@@ -362,9 +362,9 @@ The splash screen shows initialization progress. If it gets stuck:
 1. Click the **Refresh** button (top-right corner of splash screen)
 2. If that doesn't work, check that no other instance of 4DA is running
 3. Check the log file for errors:
-   - Windows: `%APPDATA%\4da\logs\`
-   - macOS: `~/Library/Logs/4da/`
-   - Linux: `~/.local/share/4da/logs/`
+   - Windows: `%APPDATA%\com.4da.app\data\logs\`
+   - macOS: `~/Library/Application Support/com.4da.app/data/logs/`
+   - Linux: `~/.local/share/4da/data/logs/`
 
 ### "No API Key Configured"
 
@@ -455,8 +455,9 @@ If your API costs are higher than expected:
 
 1. Close 4DA
 2. Back up the database file:
-   - Windows: `%APPDATA%\4da\data\4da.db`
-   - macOS: `~/Library/Application Support/4da/data/4da.db`
+   - Windows: `%APPDATA%\com.4da.app\data\4da.db`
+   - macOS: `~/Library/Application Support/com.4da.app/data/4da.db`
+   - Linux: `~/.local/share/4da/data/4da.db`
 3. Delete the database file
 4. Restart 4DA — it will create a fresh database
 5. Your settings are preserved (stored separately in `settings.json`)
