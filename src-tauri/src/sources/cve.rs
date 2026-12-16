@@ -56,6 +56,25 @@ const GITHUB_ADVISORY_MAX_PAGES: usize = 3;
 /// everything published before it (scoring audit 2026-08-23, plan item 17).
 const GITHUB_ADVISORY_WINDOW_DAYS: i64 = 30;
 
+/// Shortest time between two fetches of this source: one hour, GitHub's own
+/// rate-limit window, so a window holds at most one fetch however short the
+/// refresh interval is.
+///
+/// The API is read unauthenticated: 60 requests an hour for the whole IP
+/// address, shared with every other program that talks to `api.github.com`.
+/// One fetch costs one request per page per ecosystem, up to
+/// [`GITHUB_ADVISORY_MAX_PAGES`] each. Measured 2026-12-17 over the 30-day
+/// window: npm 221 advisories (3 pages), pip 173 (2), Go 112 (2), composer
+/// 108 (2), every other ecosystem 1 page. So a fetch is 4 requests for an npm
+/// and Rust machine, 16 for all 11 mapped ecosystems, and 33 at the cap.
+///
+/// On the five-minute floor every source had, the default 10-minute refresh
+/// fetched six times an hour: 24 of the 60 requests on that npm and Rust
+/// machine (the source lost fetches to HTTP 403 on each of 2026-12-10..16),
+/// and 96 with all 11 ecosystems, more than the budget on its own. One fetch a
+/// window is at most 33.
+const GITHUB_ADVISORY_MIN_REFETCH_SECS: u64 = 60 * 60;
+
 /// Build the first-page URL for the GitHub Global Security Advisories API.
 /// `published_since` (YYYY-MM-DD) becomes a percent-encoded `published=>=DATE`
 /// range filter so the API only returns the current window.
@@ -497,6 +516,10 @@ impl Source for CveSource {
         self.config = config;
     }
 
+    fn min_refetch_secs(&self) -> u64 {
+        GITHUB_ADVISORY_MIN_REFETCH_SECS
+    }
+
     fn manifest(&self) -> super::SourceManifest {
         super::SourceManifest {
             category: super::SourceCategory::Security,
@@ -784,6 +807,24 @@ mod tests {
         for (ace_key, _) in GITHUB_ECOSYSTEM_MAP {
             assert!(!ace_key.is_empty());
         }
+    }
+
+    /// The floor is the rate-limit window, and one fetch at the page cap for
+    /// every mapped ecosystem leaves room in the 60 unauthenticated requests
+    /// for the hourly advisory scan (`monitoring_jobs::run_cve_scan`, one
+    /// unfiltered fetch).
+    #[test]
+    fn one_fetch_per_rate_limit_window_fits_the_unauthenticated_budget() {
+        const REQUESTS_PER_WINDOW: usize = 60;
+        const WINDOW_SECS: u64 = 3_600;
+        let source_fetch = GITHUB_ECOSYSTEM_MAP.len() * GITHUB_ADVISORY_MAX_PAGES;
+        let hourly_scan = GITHUB_ADVISORY_MAX_PAGES;
+        assert_eq!(source_fetch, 33);
+        assert!(source_fetch + hourly_scan < REQUESTS_PER_WINDOW);
+        assert!(
+            CveSource::new().min_refetch_secs() >= WINDOW_SECS,
+            "a shorter floor allows two fetches in one rate-limit window"
+        );
     }
 
     // v29 (2026-09-04): the item carries the version evidence the pipeline parses.

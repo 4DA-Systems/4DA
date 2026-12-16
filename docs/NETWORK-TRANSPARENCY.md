@@ -95,11 +95,10 @@ All content sources are user-configurable. Each can be enabled or disabled in th
 - Connection pooling via reqwest
 - TLS enforced on all external connections
 
-**Fetch intervals** are configurable. Defaults:
-- Hacker News: every 5 minutes
-- GitHub, arXiv: every 1 hour
-- Twitter: every 15 minutes
-- Others: automatic based on source configuration
+**Fetch intervals.** Each background refresh reads every source that is on: every 10 minutes while
+the app is open, unless you change the check interval (Settings → Background Updates). A source is
+not read again within 5 minutes of its last successful read, and GitHub Advisories not within
+1 hour. `NETWORK.md` §1b has the details.
 
 ### Cloud LLM Providers (Rows 12-16)
 

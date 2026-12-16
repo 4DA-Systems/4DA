@@ -16,6 +16,7 @@
 // without bulk-allowing a backlog that may still hide live panics.
 #![deny(clippy::string_slice)]
 
+mod cadence;
 mod fetcher;
 mod id_resolution;
 mod processor;

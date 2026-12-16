@@ -392,7 +392,9 @@ pub struct SourceConfig {
     /// Maximum items to fetch per update
     pub max_items: usize,
 
-    /// Minimum seconds between fetches
+    /// The polling interval this source declares, reported with the source
+    /// list. No fetch path reads it: what a cycle enforces is
+    /// [`Source::min_refetch_secs`].
     pub fetch_interval_secs: u64,
 
     /// Source-specific configuration (JSON)
@@ -702,6 +704,10 @@ pub fn apply_source_quality_gate(
         .collect()
 }
 
+/// Seconds between two fetches of a source that sets no floor of its own
+/// ([`Source::min_refetch_secs`]): the five minutes every source had.
+pub const DEFAULT_MIN_REFETCH_SECS: u64 = 300;
+
 /// The trait that all information sources must implement
 #[async_trait]
 pub trait Source: Send + Sync {
@@ -716,6 +722,14 @@ pub trait Source: Send + Sync {
 
     /// Update the configuration
     fn set_config(&mut self, config: SourceConfig);
+
+    /// Shortest time, in seconds, between two fetches of this source. A
+    /// background refresh skips the source while its last successful fetch
+    /// (`sources.last_fetch`, so the app and the scheduled engine share it) is
+    /// younger than this. A source whose endpoint is metered overrides it.
+    fn min_refetch_secs(&self) -> u64 {
+        DEFAULT_MIN_REFETCH_SECS
+    }
 
     /// Fetch new items from this source
     ///

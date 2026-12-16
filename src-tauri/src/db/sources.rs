@@ -1170,6 +1170,33 @@ impl Database {
         }
     }
 
+    /// Seconds left of the wait the source's server announced with its last
+    /// rate-limit answer, or `None` when no such wait is running.
+    ///
+    /// [`Self::record_source_health`] stores the announcement
+    /// (`retry_after_secs`) with the time of the failure; a success or a
+    /// failure of another kind clears it. The circuit breaker reads it only
+    /// after five failures in a row, and until then each cycle tried again
+    /// inside the wait the server had named. On 2026-12-10..16 the GitHub
+    /// Advisory source did that 38 times and was refused 37 times; its
+    /// failures came in runs of at most three, so the breaker never opened.
+    pub fn rate_limit_cooldown_remaining_secs(&self, source_type: &str) -> Option<i64> {
+        let conn = self.conn.lock();
+        conn.query_row(
+            "SELECT CAST(strftime('%s', checked_at) AS INTEGER) + retry_after_secs
+                    - CAST(strftime('%s', 'now') AS INTEGER)
+             FROM source_health
+             WHERE source_type = ?1 AND retry_after_secs IS NOT NULL",
+            params![source_type],
+            |row| row.get::<_, Option<i64>>(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+        .flatten()
+        .filter(|remaining| *remaining > 0)
+    }
+
     // ========================================================================
     // Per-Feed Health Tracking (circuit breaker per feed/channel/handle)
     // ========================================================================
@@ -1334,12 +1361,25 @@ impl Database {
         Ok(())
     }
 
-    /// Purge adapter-level entries from feed_health where feed_origin = source_type.
-    /// These are phantom records from the cache-fill processor that inflate failing counts.
+    /// Purge adapter-level entries from feed_health (`feed_origin =
+    /// source_type`) that never recorded a success.
+    ///
+    /// A failed fetch records its failure at adapter level. For a source whose
+    /// successes are recorded per feed (RSS, YouTube, Reddit, npm under `npm`)
+    /// no success ever clears that row, so it counts as a failing feed for
+    /// good: those are the phantoms.
+    ///
+    /// A row that has recorded a success is kept. For a source with a single
+    /// endpoint the adapter-level row is its only one (its items name the
+    /// source type as their origin: cve, osv, pypi, crates_io and others), and
+    /// the blind-spot coverage reasons and the brief's freshness counts read
+    /// it. The purge used to delete those too at every process start, and the
+    /// next refresh wrote them back: about 810 purges on 2026-12-10..16, 702
+    /// of them of the same four rows.
     pub fn purge_adapter_level_feed_health(&self) -> SqliteResult<usize> {
         let conn = self.conn.lock();
         let deleted = conn.execute(
-            "DELETE FROM feed_health WHERE feed_origin = source_type",
+            "DELETE FROM feed_health WHERE feed_origin = source_type AND total_successes = 0",
             [],
         )?;
         Ok(deleted)
@@ -2618,6 +2658,36 @@ mod tests {
 
         let yt_health = db.get_all_feed_health("youtube");
         assert_eq!(yt_health.len(), 1);
+    }
+
+    /// A refresh writes an adapter-level row for every single-endpoint source
+    /// (cve, osv, pypi, crates_io). The start-up purge must leave it: the
+    /// blind-spot coverage reasons and the brief's freshness counts read it.
+    #[test]
+    fn the_purge_keeps_an_adapter_row_that_has_succeeded() {
+        let db = test_db();
+        db.record_feed_success("cve", "cve").unwrap();
+        db.record_feed_failure("cve", "cve", "rate limited")
+            .unwrap();
+        db.record_feed_success("npm", "npm_registry").unwrap();
+        // A multi-feed source failing as a whole: recorded at adapter level,
+        // where no per-feed success can clear it.
+        db.record_feed_failure("rss", "rss", "timeout").unwrap();
+        db.record_feed_success("https://example.com/feed", "rss")
+            .unwrap();
+
+        assert_eq!(db.purge_adapter_level_feed_health().unwrap(), 1);
+        assert!(db.get_feed_health("cve", "cve").is_some());
+        assert!(db.get_feed_health("npm", "npm_registry").is_some());
+        assert!(db
+            .get_feed_health("https://example.com/feed", "rss")
+            .is_some());
+        assert!(db.get_feed_health("rss", "rss").is_none());
+        assert_eq!(
+            db.purge_adapter_level_feed_health().unwrap(),
+            0,
+            "the next start finds nothing to purge"
+        );
     }
 
     #[test]
