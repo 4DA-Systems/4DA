@@ -40,6 +40,10 @@ AppImage needs FUSE 2; [LINUX.md](LINUX.md) has the install line for each distri
 - Build and site tooling, none of it part of the installed app: cross-spawn 7.1.2
   (GHSA-ghv9-86vm-4v8m), minimatch 11.0.10 (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249) and
   ws 8.23.1 (GHSA-37g9-w4hg-h9qr).
+- For anyone who builds 4DA from source: the development server listens on this machine
+  only. `vite.config.ts` bound it to every network interface, and GHSA-p4f5-76q4-ffq7
+  (2026-12-16) is remote code execution through a Vite dev server reachable from the
+  network. Vite is 8.3.7, which fixes it. The installed app never ran this server.
 
 ### Privacy and networks
 

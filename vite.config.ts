@@ -48,7 +48,12 @@ export default defineConfig(async () => ({
   server: {
     port: 4444,
     strictPort: true,
-    host: host || "0.0.0.0",
+    // Loopback unless TAURI_DEV_HOST names a host (mobile development). It was
+    // "0.0.0.0" from the first commit, which put the dev server on every network
+    // the machine is on: GHSA-p4f5-76q4-ffq7 (2026-12-16) is remote code execution
+    // through exactly such a server. The app loads http://localhost:4444, which
+    // reaches 127.0.0.1.
+    host: host || "127.0.0.1",
     hmr: host
       ? {
           protocol: "ws",
