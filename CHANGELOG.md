@@ -51,6 +51,12 @@ AppImage needs FUSE 2; [LINUX.md](LINUX.md) has the install line for each distri
   the AI model you configured for the written summary whatever the "titles only" setting
   says, as the summary's security alerts already were. Item text still follows that
   setting.
+- GitHub Advisories are read at most once an hour, where every refresh (every 10 minutes
+  by default) read them before. The API allows 60 unauthenticated requests an hour for
+  the whole IP address, and on the old rhythm the source was refused on each of seven
+  days measured. A source that answers with a rate limit is also left alone for the wait
+  it announces, where 4DA used to try again at the next refresh. `NETWORK.md` now says
+  when each source is really read.
 
 ### Brief
 
@@ -109,6 +115,12 @@ AppImage needs FUSE 2; [LINUX.md](LINUX.md) has the install line for each distri
   `.deb` from the previous release, starts the AppImage on a machine with no system
   WebKitGTK, and fails when a Windows upgrade or uninstall leaves an older release's
   files behind.
+- The daily calibration store is one database transaction. As about 3,500 separate
+  commits it held the write lock on and off for up to 76 seconds, and other writers
+  (the Upgrade Plan snapshot among them) failed with "database is locked".
+- A source with one endpoint (GitHub Advisories, OSV, PyPI, crates.io) keeps its health
+  record across restarts. A start-up clean-up deleted it every time and the next refresh
+  wrote it back, so Blind Spots could say such a source had not been checked yet.
 
 ### Team relay
 
