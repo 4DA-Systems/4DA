@@ -19,6 +19,7 @@ use crate::{
     void_signal_fetch_progress, void_signal_fetching, GenericSourceItem,
 };
 
+use super::cadence::FetchGate;
 use super::{fetch_with_retry, AdapterFailureTracker};
 
 type FetchResult = std::result::Result<
@@ -87,19 +88,6 @@ struct IngestCounts {
     db_errors: usize,
 }
 
-fn fetched_recently(db: &Database, source_type: &str, cooldown_secs: i64) -> bool {
-    let Ok(Some(last_fetch_str)) = db.get_source_last_fetch(source_type) else {
-        return false;
-    };
-    let Ok(last_fetch) =
-        chrono::NaiveDateTime::parse_from_str(&last_fetch_str, "%Y-%m-%d %H:%M:%S")
-    else {
-        return false;
-    };
-    let elapsed = chrono::Utc::now().naive_utc() - last_fetch;
-    elapsed.num_seconds() < cooldown_secs
-}
-
 /// Fill the cache with items from all sources (background operation).
 /// Sources are fetched in parallel, bounded by the rate limiter's 6-permit
 /// semaphore. Results stream in as they complete — fast sources don't wait
@@ -127,7 +115,8 @@ pub(crate) async fn fill_cache_background(app: &AppHandle) -> Result<super::Fetc
     let cache_tracker = AdapterFailureTracker::new();
 
     // Track how many sources have been skipped up front. This covers disabled
-    // sources, open source-level circuits, and very recent successful fetches.
+    // sources, open source-level circuits, a successful fetch inside the
+    // source's own floor, and a rate-limit wait still running (`cadence`).
     let mut enabled_sources = Vec::new();
     for source in all_sources {
         let st = source.source_type();
@@ -144,11 +133,14 @@ pub(crate) async fn fill_cache_background(app: &AppHandle) -> Result<super::Fetc
                 }),
             );
             summary.skipped_disabled += 1;
-        } else if fetched_recently(db, st, 300) {
-            info!(target: "4da::cache", source = st, "Skipping source fetched recently");
-            summary.skipped_disabled += 1;
         } else {
-            enabled_sources.push(source);
+            match super::cadence::fetch_gate(db, source.as_ref()) {
+                FetchGate::Due => enabled_sources.push(source),
+                skip => {
+                    skip.log_skip(st);
+                    summary.skipped_disabled += 1;
+                }
+            }
         }
     }
 

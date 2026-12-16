@@ -1170,6 +1170,33 @@ impl Database {
         }
     }
 
+    /// Seconds left of the wait the source's server announced with its last
+    /// rate-limit answer, or `None` when no such wait is running.
+    ///
+    /// [`Self::record_source_health`] stores the announcement
+    /// (`retry_after_secs`) with the time of the failure; a success or a
+    /// failure of another kind clears it. The circuit breaker reads it only
+    /// after five failures in a row, and until then each cycle tried again
+    /// inside the wait the server had named. On 2026-12-10..16 the GitHub
+    /// Advisory source did that 38 times and was refused 37 times; its
+    /// failures came in runs of at most three, so the breaker never opened.
+    pub fn rate_limit_cooldown_remaining_secs(&self, source_type: &str) -> Option<i64> {
+        let conn = self.conn.lock();
+        conn.query_row(
+            "SELECT CAST(strftime('%s', checked_at) AS INTEGER) + retry_after_secs
+                    - CAST(strftime('%s', 'now') AS INTEGER)
+             FROM source_health
+             WHERE source_type = ?1 AND retry_after_secs IS NOT NULL",
+            params![source_type],
+            |row| row.get::<_, Option<i64>>(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+        .flatten()
+        .filter(|remaining| *remaining > 0)
+    }
+
     // ========================================================================
     // Per-Feed Health Tracking (circuit breaker per feed/channel/handle)
     // ========================================================================

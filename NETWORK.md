@@ -99,8 +99,30 @@ as online as soon as any one succeeds (`src-tauri/src/source_fetching/fetcher.rs
 
 ### 1b. Content source fetches
 
-All retrieve **public** developer content. Trigger cadence is the default fetch interval per source;
-"deep fetch" is a larger one-time pull on first run.
+All retrieve **public** developer content.
+
+**When.** A background refresh reads every source that is on. While the app is open one runs at the
+check interval of **Settings → Background Updates → Background Monitoring** (10 minutes unless you
+change it; not while Background Monitoring is off), and one follows an analysis you start by hand.
+The scheduled task (`fourda --engine-once`, only if you turned on background refresh) starts on its
+own interval and reads the sources only if nothing has read them within the check interval, and
+with every interest off at most once an hour (`src-tauri/src/headless_gates.rs`). A refresh skips a
+source (`src-tauri/src/source_fetching/cadence.rs`):
+
+- that it last read successfully less than its floor ago: **5 minutes** for every source except
+  GitHub Advisories, **1 hour** for GitHub Advisories. GitHub allows an address 60 unauthenticated
+  requests an hour, shared by every program on the machine, and one read is up to 3 requests for
+  each ecosystem you use (33 at most), so one read an hour stays inside that budget however short
+  the check interval is;
+- whose server answered the last read with a rate limit and named a wait (`Retry-After`, or
+  GitHub's reset time) that has not passed;
+- that failed five times in a row: it is left alone for 10 minutes, then 1 hour, then 6 hours, or
+  for the wait its server named if that is longer (`src-tauri/src/db/sources.rs`).
+
+A refresh uses each source's deep read: the endpoints marked "(deep)" below as well as the others.
+An analysis that finds the local cache empty (a first run) instead reads the plain endpoints of
+every source that is on and was not read in the last 5 minutes, after the connectivity check of §1a
+(`src-tauri/src/source_fetching/fetcher.rs`).
 
 | Source | Host | Endpoint(s) | Trigger | Auth / data sent |
 |---|---|---|---|---|
@@ -125,7 +147,7 @@ All retrieve **public** developer content. Trigger cadence is the default fetch 
 | PapersWithCode | `huggingface.co` | `/api/daily_papers` (PwC API now redirects here) | auto | None |
 | Stack Overflow | `api.stackexchange.com` | `/2.3/questions?...&site=stackoverflow&tagged={tag}&filter=withbody` | auto | None |
 | Go modules | `proxy.golang.org` | `/{module}/@latest`, one request per module your `go.mod` files declare (200 ms apart). The global `index.golang.org` feed is never read | auto, only if Go modules were discovered, unless Registry lookups is off (§2o) | Your **full Go module paths**, except those matching `GOPRIVATE` / `GONOPROXY` / `GONOSUMDB`, replaced by a local directory, or declared by a `go.mod` on this machine, which are never sent (§2o) (`sources/go_modules.rs`) |
-| GitHub Advisories | `api.github.com` | `/advisories?per_page=…&sort=published&direction=desc&published=>={date}[&ecosystem={eco}]` (paged via `Link`) | auto | Unauthenticated. Ecosystem names + a date filter. UA `4DA-Developer-OS/1.0` (`sources/cve.rs`) |
+| GitHub Advisories | `api.github.com` | `/advisories?per_page=…&sort=published&direction=desc&published=>={date}[&ecosystem={eco}]` (paged via `Link`) | auto: a background refresh at most once an hour, and the app's hourly advisory scan (`monitoring_jobs.rs`, no ecosystem filter, 3 requests) | Unauthenticated. Ecosystem names + a date filter. UA `4DA-Developer-OS/1.0` (`sources/cve.rs`) |
 | OSV advisories | none | none: the source reads the advisories the local mirror matched (§2c) | auto | **Nothing.** `sources/osv.rs` makes no request (a test, `the_desktop_osv_source_contacts_no_host`, fails if it does). The receipts-ledger mode `FOURDA_STRICT_MANIFEST=1`, which the desktop app never sets, still queries `api.osv.dev` per installed version (`sources/osv_live.rs`) |
 | Mastodon | `hachyderm.io` | `GET /api/v1/timelines/tag/{tag}?limit={n}` (n ≤ 40); fallback `GET /tags/{tag}.rss` | auto | None. Public hashtag timelines for fixed dev tags (`rust`, `programming`, `javascript`, `python`, `golang`, `webdev`, `linux`, `devops`, `opensource`, `security`). UA `4DA/1.0 (+https://4da.ai)` (`sources/mastodon.rs`) |
 | Lemmy | `programming.dev` | `GET /api/v3/post/list?type_=All&sort=Hot&limit={n}` (n ≤ 50); fallback `GET /feeds/all.xml?sort=Hot` | auto | None. UA `4DA/1.0 (+https://4da.ai)` (`sources/lemmy.rs`) |
