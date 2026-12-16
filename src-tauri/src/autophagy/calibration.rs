@@ -124,10 +124,34 @@ pub(crate) fn analyze_calibration(
 
 /// Store calibrations to `digested_intelligence`, superseding previous entries
 /// for the same topic.
+///
+/// The batch is one transaction that takes the write lock as it begins. The
+/// daily cycle stores about 3,500 deltas, and as two statements per delta,
+/// each its own commit, that took 35 to 76 seconds of taking and dropping the
+/// write lock (2026-12-10..16). Another connection waiting for the lock can
+/// lose every retry of its 5-second busy timeout to a loop like that: six of
+/// the week's seven "database is locked" errors fell inside this window, the
+/// Upgrade Plan snapshot of 2026-12-16 among them. A caller that is already
+/// inside a transaction keeps its own.
 pub(crate) fn store_calibrations(
     conn: &Connection,
     deltas: &[super::CalibrationDelta],
 ) -> Result<()> {
+    if deltas.is_empty() {
+        return Ok(());
+    }
+    if !conn.is_autocommit() {
+        return write_calibrations(conn, deltas);
+    }
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)
+        .context("Failed to begin the calibration transaction")?;
+    write_calibrations(&tx, deltas)?;
+    tx.commit().context("Failed to commit calibrations")
+}
+
+/// The writes of [`store_calibrations`], inside the transaction it opened or
+/// the caller's.
+fn write_calibrations(conn: &Connection, deltas: &[super::CalibrationDelta]) -> Result<()> {
     for delta in deltas {
         let data = serde_json::to_string(&serde_json::json!({
             "scored_avg": delta.scored_avg,
@@ -350,5 +374,65 @@ mod tests {
         let loaded = load_calibration_deltas(&conn);
         assert_eq!(loaded.len(), 1);
         assert!((loaded["hackernews"] - (-0.5)).abs() < 0.01);
+    }
+
+    fn delta(topic: &str, confidence: f32) -> super::super::CalibrationDelta {
+        super::super::CalibrationDelta {
+            topic: topic.to_string(),
+            scored_avg: 1.0,
+            engaged_avg: 0.5,
+            delta: -0.5,
+            sample_size: 10,
+            confidence,
+        }
+    }
+
+    fn stored_calibrations(conn: &Connection) -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM digested_intelligence WHERE digest_type = 'calibration'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("count")
+    }
+
+    /// The batch is one transaction: a delta SQLite refuses (a NaN confidence
+    /// binds as NULL, and the column is NOT NULL) takes the whole batch with
+    /// it. One commit per statement left the deltas before it stored.
+    #[test]
+    fn a_batch_that_fails_part_way_stores_nothing() {
+        let conn = setup_test_db();
+        let batch = vec![delta("rust", 0.9), delta("go", f32::NAN), delta("zig", 0.9)];
+
+        assert!(store_calibrations(&conn, &batch).is_err());
+        assert_eq!(stored_calibrations(&conn), 0);
+        assert!(
+            conn.is_autocommit(),
+            "the failed batch left no transaction open"
+        );
+
+        store_calibrations(&conn, &[delta("rust", 0.9), delta("zig", 0.9)]).expect("store");
+        assert_eq!(stored_calibrations(&conn), 2);
+    }
+
+    /// A caller that already holds a transaction (it would be an error to
+    /// begin another) decides the fate of the batch itself.
+    #[test]
+    fn a_batch_inside_the_callers_transaction_follows_it() {
+        let conn = setup_test_db();
+
+        conn.execute_batch("BEGIN IMMEDIATE").expect("begin");
+        store_calibrations(&conn, &[delta("rust", 0.9)]).expect("store inside the transaction");
+        assert!(
+            !conn.is_autocommit(),
+            "the caller's transaction is still open"
+        );
+        conn.execute_batch("ROLLBACK").expect("rollback");
+        assert_eq!(stored_calibrations(&conn), 0);
+
+        conn.execute_batch("BEGIN IMMEDIATE").expect("begin");
+        store_calibrations(&conn, &[delta("rust", 0.9)]).expect("store inside the transaction");
+        conn.execute_batch("COMMIT").expect("commit");
+        assert_eq!(stored_calibrations(&conn), 1);
     }
 }
