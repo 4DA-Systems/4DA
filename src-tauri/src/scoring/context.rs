@@ -93,34 +93,53 @@ where
     built.map_err(|e| format!("Failed to build scoring context: {e}"))
 }
 
-/// Serve the cached context if one exists and is within TTL.
+/// Serve the cached context, with its age in seconds, if one exists and is
+/// within TTL.
 /// (Free function so the MutexGuard can never cross an await point.)
-fn cached_scoring_context() -> Option<ScoringContext> {
+fn cached_scoring_context() -> Option<(ScoringContext, u64)> {
     let cache = SCORING_CONTEXT_CACHE.lock().unwrap_or_else(|e| {
         tracing::warn!("SCORING_CONTEXT_CACHE mutex poisoned, recovering");
         e.into_inner()
     });
     cache.as_ref().and_then(|(ctx, built_at)| {
-        (built_at.elapsed().as_secs() < SCORING_CONTEXT_TTL_SECS).then(|| ctx.clone())
+        let age_secs = built_at.elapsed().as_secs();
+        (age_secs < SCORING_CONTEXT_TTL_SECS).then(|| (ctx.clone(), age_secs))
     })
 }
 
-/// Caller-tagged scoring-context build: the same 5-minute-TTL cached build as
-/// always, plus the elapsed_ms + cache hit/miss instrumentation the headless
-/// timeout diagnosis was blocked on. Only a cold process pays the full build
-/// (which is why the ~daily timeout failures are 100% headless) — so the
-/// `cache = "miss"` lines with their elapsed_ms are the exact dataset the
-/// audit asked for. Unbounded: callers that want the standard budget go
-/// through [`build_scoring_context_with_timeout`]; callers that deliberately
-/// run without one get a warn past [`SLOW_BUILD_WARN_SECS`], never an abort.
+/// The log line for a build served from the cache. INFO, like the line for a
+/// build that ran: it was DEBUG, which the log file does not record, so the
+/// file could say `cache="miss"` and nothing else (772 misses and no hit on
+/// 2026-12-10..16, whatever the cache served).
+fn log_cache_hit(caller: &'static str, age_secs: u64) {
+    tracing::info!(target: "4da::scoring", caller, age_secs, cache = "hit",
+        "Scoring context served from cache"
+    );
+}
+
+/// Caller-tagged scoring-context build behind the 5-minute cache, with the
+/// caller and the cache outcome on every line and elapsed_ms for every build
+/// that ran.
+///
+/// The cache serves a second build inside five minutes of the first: two
+/// analysis paths in one refresh, or a manual analysis just after a
+/// background one. It does not serve the first build of a refresh unless
+/// refreshes are closer together than its lifetime, and at the default 10
+/// minutes they are not: on 2026-12-10..16 that build was 715 of the 772 that
+/// ran (median 4.2 s). A longer lifetime would not be free. The context
+/// carries what each refresh recomputes (the corpus calibration sample, the
+/// ACE topics, open windows), so a refresh would score against the previous
+/// one's. The scheduled engine is a new process each run and always builds.
+///
+/// Unbounded: callers that want the standard budget go through
+/// [`build_scoring_context_with_timeout`]; callers that deliberately run
+/// without one get a warn past [`SLOW_BUILD_WARN_SECS`], never an abort.
 pub(crate) async fn build_scoring_context_tagged(
     db: &Database,
     caller: &'static str,
 ) -> Result<ScoringContext> {
-    if let Some(ctx) = cached_scoring_context() {
-        tracing::debug!(target: "4da::scoring", caller, cache = "hit",
-            "Scoring context served from cache"
-        );
+    if let Some((ctx, age_secs)) = cached_scoring_context() {
+        log_cache_hit(caller, age_secs);
         return Ok(ctx);
     }
     let started = Instant::now();
@@ -2429,5 +2448,53 @@ mod tests {
         let cal = build_corpus_calibration(&db, &ACEContext::default(), &HashMap::new());
         assert_eq!(cal.context.source, CalibrationSource::Fallback);
         assert_eq!(cal.semantic.source, CalibrationSource::Fallback);
+    }
+
+    /// The log file records INFO and above (`app_setup.rs`). A cache hit
+    /// logged below that never reaches it.
+    #[test]
+    fn a_cache_hit_is_logged_at_the_level_the_log_file_records() {
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone, Default)]
+        struct Capture(Arc<Mutex<Vec<u8>>>);
+
+        impl std::io::Write for Capture {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Capture {
+            type Writer = Capture;
+            fn make_writer(&'a self) -> Self::Writer {
+                self.clone()
+            }
+        }
+
+        let capture = Capture::default();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(capture.clone())
+            .with_ansi(false)
+            .with_max_level(tracing::Level::INFO)
+            .finish();
+        tracing::subscriber::with_default(subscriber, || log_cache_hit("test_hit_caller", 42));
+
+        let bytes = capture
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let logged = String::from_utf8_lossy(&bytes);
+        assert!(logged.contains("cache=\"hit\""), "{logged:?}");
+        assert!(logged.contains("test_hit_caller"), "{logged:?}");
+        assert!(logged.contains("age_secs=42"), "{logged:?}");
     }
 }
