@@ -98,6 +98,14 @@ AppImage needs FUSE 2; [LINUX.md](LINUX.md) has the install line for each distri
   setting with its default and range, says where API keys are kept, and a test fails the
   build when the page names a key the code does not read or leaves a setting out.
 - The setup guide and the Linux guide give the real folders for logs and the database.
+- The API reference (`docs/API_REFERENCE.md`) no longer lists commands by hand. It listed 40
+  with their signatures, and 26 of them did not exist in the app. The page now says what is
+  supported (the MCP server) and where the app's internal commands are defined, and a test
+  fails the build when a page under `docs/` shows a call to a command the app does not
+  register.
+- The features guide and the getting-started page describe the current app. Both still
+  described the news reader of early builds: they said a model was required, and the
+  features guide did not mention dependency findings at all.
 
 ### The app
 
