@@ -70,6 +70,8 @@ const PII_EXCLUDE_PATHS = new Set(PII_EXCLUDE_PATH_LIST);
 // Credential shapes live in scripts/lib/secret-patterns.cjs so this audit and
 // its regression test cannot drift apart (same reason as pii-hashes.cjs).
 const { SECRET_PATTERNS, looksLikePlaceholder } = require("./lib/secret-patterns.cjs");
+// Public records pinned to their exact content (two OSV advisories that print an example key).
+const { isPinnedPublicRecord } = require("./lib/pinned-public-records.cjs");
 
 const SUSPICIOUS_FILENAMES = [
   /\bsecret\b/i, /\bcredential(s)?\b/i, /\bpassword(s)?\b/i,
@@ -179,6 +181,8 @@ function check5_secrets(files, findings) {
   for (const f of files) {
     const content = readSafe(f);
     if (!content) continue;
+    // One file at one content: any edit to it is scanned again (lib/pinned-public-records.cjs).
+    if (isPinnedPublicRecord(f, content)) continue;
     for (const { label, regex } of SECRET_PATTERNS) {
       const match = content.match(regex);
       // Fixtures are filtered on the MATCHED TEXT, not the file path, so a real
