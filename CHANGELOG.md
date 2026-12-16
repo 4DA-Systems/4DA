@@ -91,6 +91,13 @@ AppImage needs FUSE 2; [LINUX.md](LINUX.md) has the install line for each distri
   key. The notice is translated into all 13 languages.
 - A wrong Gemini key is reported as invalid. Google answers it with HTTP 400, which the
   key check read as a working key.
+- The configuration reference (`docs/CONFIGURATION.md`) is rewritten from the settings the
+  app reads. The old page gave the wrong folder for `settings.json` on Windows, macOS and
+  Linux, and described top-level key fields, nine settings blocks and a logging variable
+  that 4DA never read; a key written there by hand was ignored. The page now lists every
+  setting with its default and range, says where API keys are kept, and a test fails the
+  build when the page names a key the code does not read or leaves a setting out.
+- The setup guide and the Linux guide give the real folders for logs and the database.
 
 ### The app
 

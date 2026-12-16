@@ -107,7 +107,7 @@ Auto-update only works with the AppImage format. The `.deb` and `.rpm` packages 
 | Application data | `~/.local/share/4da/` |
 | Database | `~/.local/share/4da/data/4da.db` |
 | Settings | `~/.local/share/4da/data/settings.json` |
-| Logs | `~/.local/share/4da/logs/` |
+| Logs | `~/.local/share/4da/data/logs/` |
 
 These paths respect `$XDG_DATA_HOME` if set.
 
