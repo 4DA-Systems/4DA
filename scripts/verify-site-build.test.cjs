@@ -165,6 +165,8 @@ test('auditOutsideLoads sees every way markup and styles can load a file', () =>
     "<style>@import 'https://other.example/a.css';</style>",
     '<style>@font-face { src: url(https://other.example/a.woff2) }</style>',
     '<div style="background:url(https://other.example/a.png)"></div>',
+    '<script>const a = 1;</script ><img alt="a > b" src="https://other.example/a.png">',
+    '<SCRIPT SRC="https://other.example/a.js"></SCRIPT>',
   ]) {
     assert.deepEqual(auditOutsideLoads(built(body)), ['index.html: loads from other.example'], body);
   }
@@ -182,6 +184,7 @@ test('auditOutsideLoads lets through links, this site, data: and text that only 
     "<link rel=\"icon\" href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E\">",
     "<script>el.innerHTML = '<img src=\"https://other.example/a.png\">';</script>",
     '<code>&lt;script src="https://other.example/a.js"&gt;</code>',
+    '<!-- <img alt="" src="https://other.example/a.png"> -->',
   ]) {
     assert.deepEqual(auditOutsideLoads(built(body)), [], body);
   }

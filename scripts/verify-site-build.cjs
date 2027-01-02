@@ -145,20 +145,38 @@ function styleUrls(css) {
   return [...css.matchAll(/url\(\s*["']?([^"')]+)|@import\s+["']([^"']+)/gi)].map((m) => m[1] || m[2]);
 }
 
+// One token of a page: a comment, a whole <script> or <style> with its text, or a tag.
+const TAG_REST = `(?:"[^"]*"|'[^']*'|[^'">])*`;
+const HTML_TOKEN = new RegExp(
+  `<!--[\\s\\S]*?--!?>|<(script|style)\\b(${TAG_REST})>([\\s\\S]*?)</\\1\\b[^>]*>|<([a-z][\\w-]*)\\b(${TAG_REST})>`,
+  'gi',
+);
+const LOADING_TAGS = new Set(['link', 'script', 'img', 'image', 'iframe', 'video', 'audio', 'source', 'track', 'embed', 'object']);
+
+/** The URLs one tag loads, its style attribute included. */
+function tagUrls(name, attributes) {
+  const values = new Map();
+  for (const [, key, double, single] of attributes.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    values.set(key.toLowerCase(), double ?? single);
+  }
+  const urls = styleUrls(values.get('style') ?? '');
+  if (!LOADING_TAGS.has(name) || (name === 'link' && !LOADING_RELS.test(values.get('rel') ?? ''))) return urls;
+  for (const key of ['src', 'href', 'poster', 'data']) if (values.has(key)) urls.push(values.get(key));
+  for (const key of ['srcset', 'imagesrcset']) {
+    for (const part of (values.get(key) ?? '').split(',')) urls.push(part.trim().split(/\s+/)[0]);
+  }
+  return urls;
+}
+
 /** Every URL a page's own markup and styles load. Links a reader clicks are not loads. */
 function loadedUrls(html) {
   const urls = [];
-  for (const [, css] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) urls.push(...styleUrls(css));
-  // What is inside an inline script is text, not markup.
-  const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1').replace(/<!--[\s\S]*?-->/g, '');
-  for (const [tag, name] of markup.matchAll(/<(link|script|img|image|iframe|video|audio|source|track|embed|object)\b[^>]*>/gi)) {
-    if (name.toLowerCase() === 'link' && !LOADING_RELS.test((tag.match(/\brel=["']([^"']*)/i) || [])[1] || '')) continue;
-    for (const [, attribute, value] of tag.matchAll(/\s(src|href|srcset|imagesrcset|poster|data)=["']([^"']*)/gi)) {
-      if (/srcset$/i.test(attribute)) urls.push(...value.split(',').map((part) => part.trim().split(/\s+/)[0]));
-      else urls.push(value);
-    }
+  for (const [, element, elementAttributes, text, tag, tagAttributes] of html.matchAll(HTML_TOKEN)) {
+    // The text of an inline script is skipped with its element: it is not markup.
+    if (element) urls.push(...tagUrls(element.toLowerCase(), elementAttributes));
+    if (element?.toLowerCase() === 'style') urls.push(...styleUrls(text));
+    if (tag) urls.push(...tagUrls(tag.toLowerCase(), tagAttributes));
   }
-  for (const [, style] of markup.matchAll(/\sstyle="([^"]*)"/gi)) urls.push(...styleUrls(style));
   return urls;
 }
 
