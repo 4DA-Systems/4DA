@@ -10,7 +10,7 @@ Every piece of content is scored against your actual codebase using PASIFA, a 5-
 - **20+ built-in content sources** — Hacker News, Reddit, GitHub, arXiv, CVE/OSV, Stack Overflow, crates.io, PyPI, npm, Lobsters, Product Hunt, Bluesky, Dev.to, Hugging Face, YouTube, Go Modules, RSS, and more
 - **14 MCP tools** — `npx @4da/mcp-server --setup` installs in one command. Works standalone or with the desktop app. Claude Code, Cursor, Windsurf, GitHub Copilot compatible.
 - **AI briefings** — daily and weekly intelligence summaries generated locally via your own API key
-- **STREETS Playbook** — 7 modules on independent developer income, free on the web at [4da.ai/streets](https://4da.ai/streets)
+- **STREETS Playbook** — 7 modules on independent developer income, free on the web (deleted in January 2027)
 - **13 languages** — Arabic, Chinese, English, French, German, Hindi, Italian, Japanese, Korean, Portuguese (BR), Russian, Spanish, Turkish. Content translation, cross-lingual search, native briefings.
 
 ## Download

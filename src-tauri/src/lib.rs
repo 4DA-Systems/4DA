@@ -408,7 +408,6 @@ mod taste_test_commands;
 
 mod content_integrity;
 pub(crate) mod i18n;
-mod playbook_commands;
 mod sovereign_developer_profile;
 mod sovereign_facts;
 mod streets_engine;

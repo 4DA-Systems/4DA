@@ -14,9 +14,8 @@ Everything you need to configure 4DA, fix common issues, and get the most out of
 6. [Context Discovery (ACE)](#context-discovery-ace)
 7. [Intelligence System](#intelligence-system)
 8. [License Activation](#license-activation)
-9. [STREETS Playbook (on the web)](#streets-playbook-on-the-web)
-10. [Keyboard Shortcuts](#keyboard-shortcuts)
-11. [Troubleshooting](#troubleshooting)
+9. [Keyboard Shortcuts](#keyboard-shortcuts)
+10. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -314,26 +313,6 @@ Your license persists across restarts. You should never need to re-enter it.
 Your current tier is shown:
 - In the header bar (gold tier badge — **SIGNAL** when licensed, **SIGNAL TRIAL** during the 14-day trial, gray **FREE** otherwise)
 - In **Settings > Intelligence > License** section
-
----
-
-## STREETS Playbook (on the web)
-
-The STREETS Playbook — 7 modules on turning developer skills into independent income — is published free on the open web. It is not a tab inside the app; 4DA stays focused on intelligence (Brief, Preemption, Signal).
-
-| Module | Name | Read it |
-|--------|------|---------|
-| **S** | Sovereign Setup | [4da.ai/streets/sovereign-setup](https://4da.ai/streets/sovereign-setup/) |
-| **T** | Technical Moats | [4da.ai/streets/technical-moats](https://4da.ai/streets/technical-moats/) |
-| **R** | Revenue Engines | [4da.ai/streets/revenue-engines](https://4da.ai/streets/revenue-engines/) |
-| **E** | Execution Playbook | [4da.ai/streets/execution-playbook](https://4da.ai/streets/execution-playbook/) |
-| **E** | Evolving Edge | [4da.ai/streets/evolving-edge](https://4da.ai/streets/evolving-edge/) |
-| **T** | Tactical Automation | [4da.ai/streets/tactical-automation](https://4da.ai/streets/tactical-automation/) |
-| **S** | Stacking Streams | [4da.ai/streets/stacking-streams](https://4da.ai/streets/stacking-streams/) |
-
-Bonus: [The 2026 Developer Income Map](https://4da.ai/streets/income-map/).
-
-Every module is published in 13 languages (English, Arabic, German, Spanish, French, Hindi, Italian, Japanese, Korean, Portuguese (BR), Russian, Turkish, Chinese) — use the language switcher on any module page.
 
 ---
 

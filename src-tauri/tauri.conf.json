@@ -54,7 +54,6 @@
     "category": "DeveloperTool",
     "resources": {
       "../src/locales": "locales",
-      "../docs/streets": "docs/streets",
       "models": "models"
     },
     "icon": [

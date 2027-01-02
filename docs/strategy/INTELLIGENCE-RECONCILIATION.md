@@ -19,7 +19,7 @@
 > (`VALID_VIEWS` in `src/store/ui-slice.ts`). Two tabs listed as DONE in the phase table
 > below did not survive to release: the **Evidence** tab (phase 12) was cut before launch,
 > and the **Playbook/STREETS** tab was retired in June 2026, with STREETS moving to the
-> web. The removed views are asserted absent by
+> web (and deleted there in January 2027, AD-058). The removed views are asserted absent by
 > `src/store/__tests__/ui-slice-navigation.test.ts`.
 
 ---

@@ -111,14 +111,7 @@ test('allows innocent text near the compound-knowledge family', () => {
   assert.ok(!isRetiredClaim('Learning Opportunities'));
 });
 
-test('STREETS course pages are outside the gate; the framework page and the app are inside it', () => {
-  // The course uses "compound" about income streams in 13 languages; it is excluded by path, so
-  // even a sentence the patterns would match there is never read.
-  assert.ok(!isScanned('site/src/streets/stacking-streams.md'));
-  assert.ok(!isScanned('site/src/streets/de/stacking-streams.md'));
-  assert.ok(!isScanned('docs/streets/module-7.md'));
-  assert.ok(!isScanned('streets-course/README.md'));
-  // The surfaces this family lived on are read.
+test('the gate reads the surfaces this family lived on', () => {
   assert.ok(isScanned('site/src/framework.njk'));
   assert.ok(isScanned('site/src/writing/rust-on-tauri-at-production-scale.njk'));
   assert.ok(isScanned('docs/philosophy/THE-4DA-FRAMEWORK.md'));

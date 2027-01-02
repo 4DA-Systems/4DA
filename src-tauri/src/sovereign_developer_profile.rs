@@ -8,7 +8,7 @@
 //! 5 Dimensions:
 //! 1. Infrastructure — sovereign_profile (CPU/RAM/GPU/Storage/Network/OS/LLM/Legal/Budget)
 //! 2. Stack — tech_stack + detected_tech + project_dependencies + selected_stacks
-//! 3. Skills — explicit engagement + feedback + playbook_progress
+//! 3. Skills — explicit engagement + feedback
 //! 4. Preferences — interests + exclusions + decisions + tech_radar
 //! 5. Context — active_topics + git_signals + file_signals + scan dirs
 
@@ -81,7 +81,6 @@ pub struct SkillsDimension {
     /// (INV-023: learned behavior feeds only user-facing surfaces).
     #[serde(default)]
     pub explicit_engaged_topics: Vec<String>,
-    pub playbook_progress: PlaybookProgressSummary,
     pub engagement_sources: Vec<SourceEngagementEntry>,
 }
 
@@ -89,13 +88,6 @@ pub struct SkillsDimension {
 pub struct AffinityEntry {
     pub topic: String,
     pub score: f64,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct PlaybookProgressSummary {
-    pub completed_lessons: u32,
-    pub total_lessons: u32,
-    pub completed_modules: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -387,9 +379,6 @@ fn assemble_skills(conn: &Connection) -> SkillsDimension {
         })
         .unwrap_or_default();
 
-    // Playbook progress
-    let playbook_progress = assemble_playbook_progress(conn);
-
     // Source engagement
     let engagement_sources = conn
         .prepare(
@@ -418,61 +407,8 @@ fn assemble_skills(conn: &Connection) -> SkillsDimension {
     SkillsDimension {
         top_affinities,
         explicit_engaged_topics,
-        playbook_progress,
         engagement_sources,
     }
-}
-
-fn assemble_playbook_progress(conn: &Connection) -> PlaybookProgressSummary {
-    let mut summary = PlaybookProgressSummary::default();
-    let mut per_module: HashMap<String, Vec<u32>> = HashMap::new();
-
-    let rows: Vec<(String, u32)> = conn
-        .prepare("SELECT module_id, lesson_idx FROM playbook_progress")
-        .and_then(|mut stmt| {
-            stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-                .map(|rows| {
-                    rows.filter_map(|r| match r {
-                        Ok(v) => Some(v),
-                        Err(e) => {
-                            tracing::warn!(
-                                "Row processing failed in sovereign_developer_profile: {e}"
-                            );
-                            None
-                        }
-                    })
-                    .collect()
-                })
-        })
-        .unwrap_or_default();
-
-    for (module_id, lesson_idx) in &rows {
-        per_module
-            .entry(module_id.clone())
-            .or_default()
-            .push(*lesson_idx);
-    }
-    summary.completed_lessons = rows.len() as u32;
-
-    let module_ids = ["S", "T", "R", "E1", "E2", "T2", "S2"];
-    for mid in &module_ids {
-        if let Some(filename) = crate::playbook_commands::module_id_to_filename(mid) {
-            let content_dir = crate::playbook_commands::get_content_dir();
-            let path = content_dir.join(filename);
-            if path.exists() {
-                if let Ok(content) = std::fs::read_to_string(&path) {
-                    let lesson_count = crate::playbook_commands::parse_lessons(&content).len();
-                    summary.total_lessons += lesson_count as u32;
-                    let completed = per_module.get(*mid).map_or(0, std::vec::Vec::len);
-                    if completed >= lesson_count && lesson_count > 0 {
-                        summary.completed_modules.push(mid.to_string());
-                    }
-                }
-            }
-        }
-    }
-
-    summary
 }
 
 fn assemble_preferences(conn: &Connection) -> PreferencesDimension {

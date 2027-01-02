@@ -1,6 +1,6 @@
 # Cloudflare Pages redirects/rewrites.
 #
-# Clean URLs (/streets -> /streets.html etc.) are handled AUTOMATICALLY by Pages,
+# Clean URLs (/signal -> /signal.html etc.) are handled AUTOMATICALLY by Pages,
 # so the per-page .html rewrites from vercel.json are not needed here.
 #
 # The SPA-style catch-all (`/*  /index.html  200`) that preserved Vercel's old

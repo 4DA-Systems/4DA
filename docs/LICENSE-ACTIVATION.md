@@ -102,10 +102,6 @@ Yes. Enter the same license key in **Settings > Intelligence > License** on the 
 
 Reinstalling clears local settings. Re-enter your license key after installation. The key itself remains valid.
 
-### Is the STREETS playbook included in the free tier?
-
-Yes, and no key is needed — but it is no longer a tab inside the app. All 7 STREETS modules are published free on the open web at [4da.ai/streets](https://4da.ai/streets), for every user regardless of tier.
-
 ### How do I upgrade from Signal to Team?
 
 Purchase a Team license at [4da.ai](https://4da.ai). Enter the new Team key in Settings. The previous Signal key will be replaced.

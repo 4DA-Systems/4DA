@@ -1349,22 +1349,6 @@ interface AgentMemoryEntry {
   created_at: string;
 }
 
-interface StreetHealthScore {
-  overall: number;
-  module_scores: Array<{
-    module_id: string;
-    module_name: string;
-    score: number;
-    sun_count: number;
-    success_rate: number;
-    lessons_completed: number;
-    total_lessons: number;
-    last_activity: string | null;
-  }>;
-  trend: string;
-  top_action: string;
-}
-
 /** One matched item from `natural_language_query` (mirrors Rust `QueryResultItem`). */
 interface NlqQueryItem {
   id: number;
@@ -2035,7 +2019,6 @@ export type {
   AgentMemoryEntry,
   AgentSessionBrief,
   DelegationScoreResult,
-  StreetHealthScore,
   NLQResult,
   ScoreAutopsyResult,
   EngagementData,

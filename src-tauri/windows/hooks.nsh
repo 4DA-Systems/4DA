@@ -51,6 +51,21 @@
 !ifndef FOURDA_NOMIC
   !define FOURDA_NOMIC "models\embeddings\nomic-embed-text-v1.5-fp16"
 !endif
+!ifndef FOURDA_STREETS
+  !define FOURDA_STREETS "docs\streets"
+!endif
+
+; One translation of the STREETS lessons: the same seven files in each language.
+!macro FOURDA_REMOVE_STREETS_TRANSLATION LANG
+    Delete "$INSTDIR\${FOURDA_STREETS}\${LANG}\module-e1-execution-playbook.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\${LANG}\module-e2-evolving-edge.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\${LANG}\module-r-revenue-engines.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\${LANG}\module-s-sovereign-setup.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\${LANG}\module-s2-stacking-streams.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\${LANG}\module-t-technical-moats.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\${LANG}\module-t2-tactical-automation.md"
+    RMDir "$INSTDIR\${FOURDA_STREETS}\${LANG}"
+!macroend
 
 ; Read by nothing, so removed at install as well as at uninstall. At install
 ; this runs before the new files are written: a later installer that ships
@@ -59,6 +74,8 @@
 ;                (6 files, 110.8 MB)
 ;   1.0.2, 1.0.3 the two OCR models (12.2 MB); OCR is not compiled into the
 ;                release build
+;   1.0.0-1.0.4  the STREETS lessons (108 files, the same list in all five
+;                releases), deleted on 2027-01-02 (AD-058)
 !macro FOURDA_REMOVE_UNREAD_LEFTOVERS
     Delete "$INSTDIR\models\text-detection.rten"
     Delete "$INSTDIR\models\text-recognition.rten"
@@ -74,6 +91,46 @@
     RMDir "$INSTDIR\${FOURDA_ARCTIC}\refs"
     RMDir "$INSTDIR\${FOURDA_ARCTIC}"
     RMDir "$INSTDIR\models\embeddings"
+    Delete "$INSTDIR\${FOURDA_STREETS}\2026-developer-income-map.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\4da-integration-spec.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\module-e1-execution-playbook.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\module-e2-evolving-edge.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\module-r-revenue-engines.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\module-s-sovereign-setup.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\module-s2-stacking-streams.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\module-t-technical-moats.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\module-t2-tactical-automation.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\video-manifest.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\au.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\br.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\ca.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\de.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\default.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\fr.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\gb.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\in.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\jp.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\nl.json"
+    Delete "$INSTDIR\${FOURDA_STREETS}\regions\us.json"
+    RMDir "$INSTDIR\${FOURDA_STREETS}\regions"
+    Delete "$INSTDIR\${FOURDA_STREETS}\templates\moat-map.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\templates\sovereign-stack-document.md"
+    Delete "$INSTDIR\${FOURDA_STREETS}\templates\stream-stack.md"
+    RMDir "$INSTDIR\${FOURDA_STREETS}\templates"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "ar"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "de"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "es"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "fr"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "hi"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "it"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "ja"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "ko"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "pt-BR"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "ru"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "tr"
+    !insertmacro FOURDA_REMOVE_STREETS_TRANSLATION "zh"
+    RMDir "$INSTDIR\${FOURDA_STREETS}"
+    RMDir "$INSTDIR\docs"
     ClearErrors
 !macroend
 

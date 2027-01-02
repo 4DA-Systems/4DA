@@ -525,9 +525,9 @@ pub async fn get_locale() -> Result<serde_json::Value> {
 ///
 /// # Security
 ///
-/// `language` and `country` are both persisted and later interpolated into
-/// filesystem paths — `language` by `i18n::t()` (`data/translations/{lang}/`),
-/// `country` by `streets_localization` (`docs/streets/regions/{country}.json`).
+/// `language` is persisted and later interpolated into a filesystem path by
+/// `i18n::t()` (`data/translations/{lang}/`). `country` is held to the same rule,
+/// so that no later reader can turn it into a path either.
 /// Settings are a laundering route for path injection: the value looks inert
 /// when written and only becomes a path segment on a later read, in a different
 /// module. Validate at the point of entry.
