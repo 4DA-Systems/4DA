@@ -29,10 +29,16 @@
  *   Expires time fails the step (the file is void from that moment, RFC 9116),
  *   and the last 30 days before it print a warning.
  *
+ *   It fails when a built page or stylesheet loads anything from another host.
+ *   The privacy page says the only record of a visit is the host's server log,
+ *   and until 2027-01-02 every page fetched its fonts from Google. It reads the
+ *   markup and the styles, not what a script does: /merch asks Shopify for its
+ *   products from a script, and this step does not see that.
+ *
  * Usage: node scripts/verify-site-build.cjs [--site-changed]
  * Exit 0 = built (or explicitly skipped), 1 = build failed, wrote 0 files, a
- *          canonical / og:url / sitemap URL is not a served one, or security.txt
- *          has expired.
+ *          canonical / og:url / sitemap URL is not a served one, a page loads
+ *          something from another host, or security.txt has expired.
  */
 'use strict';
 
@@ -123,6 +129,66 @@ function auditUrls(pages, sitemapXml) {
     }
   }
   return problems;
+}
+
+// The <link> kinds that make the browser contact the host they name.
+const LOADING_RELS = /\b(?:stylesheet|preconnect|dns-prefetch|preload|prefetch|modulepreload|prerender|icon|apple-touch-icon|manifest)\b/i;
+
+/** The other host a URL names, or null for this site, a relative path and data:. */
+function outsideHost(url) {
+  const host = (url.trim().match(/^(?:https?:)?\/\/([^/?#\s]+)/i) || [])[1];
+  return host && host.toLowerCase() !== new URL(ORIGIN).host ? host.toLowerCase() : null;
+}
+
+/** Every URL the text of a stylesheet loads: url(...) and @import "...". */
+function styleUrls(css) {
+  return [...css.matchAll(/url\(\s*["']?([^"')]+)|@import\s+["']([^"']+)/gi)].map((m) => m[1] || m[2]);
+}
+
+/** Every URL a page's own markup and styles load. Links a reader clicks are not loads. */
+function loadedUrls(html) {
+  const urls = [];
+  for (const [, css] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) urls.push(...styleUrls(css));
+  // What is inside an inline script is text, not markup.
+  const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1').replace(/<!--[\s\S]*?-->/g, '');
+  for (const [tag, name] of markup.matchAll(/<(link|script|img|image|iframe|video|audio|source|track|embed|object)\b[^>]*>/gi)) {
+    if (name.toLowerCase() === 'link' && !LOADING_RELS.test((tag.match(/\brel=["']([^"']*)/i) || [])[1] || '')) continue;
+    for (const [, attribute, value] of tag.matchAll(/\s(src|href|srcset|imagesrcset|poster|data)=["']([^"']*)/gi)) {
+      if (/srcset$/i.test(attribute)) urls.push(...value.split(',').map((part) => part.trim().split(/\s+/)[0]));
+      else urls.push(value);
+    }
+  }
+  for (const [, style] of markup.matchAll(/\sstyle="([^"]*)"/gi)) urls.push(...styleUrls(style));
+  return urls;
+}
+
+/**
+ * Lists what the built files load from another host, one problem per host.
+ * files: [{ rel: 'index.html' | 'scan/styles.css', text: '...' }]
+ */
+function auditOutsideLoads(files) {
+  const byHost = new Map();
+  for (const { rel, text } of files) {
+    for (const url of rel.endsWith('.css') ? styleUrls(text) : loadedUrls(text)) {
+      const host = outsideHost(url);
+      if (!host) continue;
+      if (!byHost.has(host)) byHost.set(host, new Set());
+      byHost.get(host).add(rel);
+    }
+  }
+  return [...byHost].map(([host, rels]) => {
+    const [first] = rels;
+    return `${first}${rels.size > 1 ? ` and ${rels.size - 1} more` : ''}: loads from ${host}`;
+  });
+}
+
+/** Reads every built .css file under `outDir` as { rel, text }. */
+function readBuiltStyles(outDir) {
+  return fs
+    .readdirSync(outDir, { recursive: true })
+    .map(String)
+    .filter((rel) => rel.endsWith('.css'))
+    .map((rel) => ({ rel: rel.split(path.sep).join('/'), text: fs.readFileSync(path.join(outDir, rel), 'utf8') }));
 }
 
 /** Reads every built .html file under `outDir` as { rel, html }. */
@@ -230,6 +296,18 @@ function buildSite(siteDir) {
       );
       return 1;
     }
+    const outside = auditOutsideLoads([
+      ...readBuiltPages(out).map(({ rel, html }) => ({ rel, text: html })),
+      ...readBuiltStyles(out),
+    ]);
+    if (outside.length > 0) {
+      for (const problem of outside) console.error(`  ${problem}`);
+      console.error(
+        `Site build wrote ${written} files, but ${outside.length} other host(s) would be told of each visit. ` +
+          'The privacy page says the server log is the only record: serve the file from site/ instead.',
+      );
+      return 1;
+    }
     const securityTxt = auditBuiltSecurityTxt(out, siteDir);
     for (const warning of securityTxt.warnings) console.warn(`  warning: ${warning}`);
     if (securityTxt.problems.length > 0) {
@@ -237,7 +315,7 @@ function buildSite(siteDir) {
       console.error(`Site build wrote ${written} files, but security.txt needs attention.`);
       return 1;
     }
-    console.log(`Site build OK: wrote ${written} files; canonical, og:url and sitemap URLs are all served forms.`);
+    console.log(`Site build OK: wrote ${written} files; canonical, og:url and sitemap URLs are all served forms, and no page loads from another host.`);
     return 0;
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
@@ -276,4 +354,4 @@ if (require.main === module) {
   process.exit(main(process.argv.slice(2)));
 }
 
-module.exports = { parseWrittenCount, decide, servedPath, auditUrls, auditBuiltSite, auditSecurityTxt };
+module.exports = { parseWrittenCount, decide, servedPath, auditUrls, auditBuiltSite, auditSecurityTxt, auditOutsideLoads };
