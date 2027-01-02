@@ -325,7 +325,7 @@ function generateTopology() {
     content_personalization: "Content Personalization",
     decision_advantage: "Decision Intelligence",
     stacks: "Stack Intelligence",
-    suns: "STREETS Health",
+    suns: "Background Jobs",
     taste_test: "Taste Test Calibration",
     void_engine: "Void Engine",
   };

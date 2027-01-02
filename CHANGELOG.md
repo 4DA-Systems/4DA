@@ -128,6 +128,9 @@ AppImage needs FUSE 2; [LINUX.md](LINUX.md) has the install line for each distri
 - Windows: an uninstall after an upgrade removes the model files older versions
   installed, where 1.0.4 left them in the install folder. User data and the download
   cache are separate folders and are not touched.
+- The STREETS lessons are gone from the app and from 4da.ai. No screen has shown them since
+  the Playbook tab was removed, but every installer still carried 108 lesson files (about
+  10 MB). On Windows an upgrade deletes the copies older versions installed.
 - Tauri 2.12.7, sysinfo 0.40, scraper 0.29, notify 9 and fastembed 7.8.2, with embeddings,
   scraping, file watching and the instance lock behaving as before.
 - Before a release is published, the install-and-launch check now also upgrades a Linux

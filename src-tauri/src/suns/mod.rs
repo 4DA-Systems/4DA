@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: FSL-1.1-Apache-2.0
-//! Suns -- Self-sustaining background systems for STREETS modules.
+//! Suns -- small background jobs that keep local facts fresh.
 //!
-//! Each "Sun" is a background job that maintains data freshness for a STREETS module.
+//! The module letters they register under (S, R, T, E2, T2) come from the STREETS
+//! course, which was deleted on 2027-01-02 (AD-058). They are only group labels now.
 //! Suns run on intervals, store results, and generate alerts.
 
 use rusqlite::params;
@@ -17,11 +18,8 @@ pub mod api_cost_monitor;
 pub mod automation_auditor;
 pub mod edge_detector;
 pub mod engine_watchdog;
-pub mod execution_tracker;
 pub mod hardware_monitor;
 pub mod market_tracker;
-pub mod price_tracker;
-pub mod stream_monitor;
 pub mod tech_moat_scanner;
 pub mod uptime_monitor;
 
@@ -100,7 +98,6 @@ impl SunRegistry {
         // Register all suns
         // S = Sovereignty module, R = Revenue module
         registry.register("hardware_monitor", "S", 86400, hardware_monitor::execute); // 24h
-        registry.register("price_tracker", "S", 604800, price_tracker::execute); // 7 days
         registry.register("uptime_monitor", "S", 300, uptime_monitor::execute); // 5 min
         registry.register("market_tracker", "R", 86400, market_tracker::execute); // 24h
         registry.register("api_cost_monitor", "R", 3600, api_cost_monitor::execute); // 1h
@@ -109,9 +106,7 @@ impl SunRegistry {
                                                                                      // it watches (audit O2).
                                                                                      // T = Technical Moats module
         registry.register("tech_moat_scanner", "T", 86400, tech_moat_scanner::execute); // 24h
-                                                                                        // E1 = Execution Playbook module
-        registry.register("execution_tracker", "E1", 43200, execution_tracker::execute); // 12h
-                                                                                         // E2 = Evolving Edge module
+                                                                                        // E2 = Evolving Edge module
         registry.register("edge_detector", "E2", 86400, edge_detector::execute); // 24h
                                                                                  // T2 = Tactical Automation module
         registry.register(
@@ -120,8 +115,6 @@ impl SunRegistry {
             86400,
             automation_auditor::execute,
         ); // 24h
-           // S2 = Stacking Streams module
-        registry.register("stream_monitor", "S2", 21600, stream_monitor::execute); // 6h
 
         registry
     }
@@ -431,21 +424,18 @@ mod tests {
     sun_smoke_test!(smoke_uptime, uptime_monitor);
     sun_smoke_test!(smoke_engine_watchdog, engine_watchdog);
     sun_smoke_test!(smoke_hardware, hardware_monitor);
-    sun_smoke_test!(smoke_price_tracker, price_tracker);
     sun_smoke_test!(smoke_market_tracker, market_tracker);
     sun_smoke_test!(smoke_api_cost_monitor, api_cost_monitor);
     sun_smoke_test!(smoke_tech_moat_scanner, tech_moat_scanner);
-    sun_smoke_test!(smoke_execution_tracker, execution_tracker);
     sun_smoke_test!(smoke_edge_detector, edge_detector);
     sun_smoke_test!(smoke_automation_auditor, automation_auditor);
-    sun_smoke_test!(smoke_stream_monitor, stream_monitor);
 
     // Test registry construction and behavior
     #[test]
-    fn test_registry_has_10_suns() {
+    fn test_registry_has_7_suns() {
         let registry = SunRegistry::new();
         let statuses = registry.get_statuses();
-        assert_eq!(statuses.len(), 10, "Expected 10 registered suns");
+        assert_eq!(statuses.len(), 7, "Expected 7 registered suns");
         assert!(
             statuses.iter().all(|s| s.id != "engine_watchdog"),
             "the engine watchdog runs outside the loop it watches"
@@ -456,10 +446,10 @@ mod tests {
     fn test_registry_module_counts() {
         let registry = SunRegistry::new();
         let counts = registry.get_module_sun_counts();
-        // Should have entries for S, R, T, E1, E2, T2, S2
+        // Should have entries for S, R, T, E2, T2
         assert!(
-            counts.len() >= 7,
-            "Expected at least 7 module categories, got {}",
+            counts.len() >= 5,
+            "Expected at least 5 module categories, got {}",
             counts.len()
         );
     }
@@ -501,12 +491,8 @@ mod tests {
         let mut registry = SunRegistry::new();
         // First tick: all suns are due (never run before)
         let results = registry.tick();
-        // All 10 enabled suns should run
-        assert_eq!(
-            results.len(),
-            10,
-            "All 10 suns should execute on first tick"
-        );
+        // All 7 enabled suns should run
+        assert_eq!(results.len(), 7, "All 7 suns should execute on first tick");
         for (id, result) in &results {
             assert!(
                 !result.message.is_empty(),
@@ -524,8 +510,8 @@ mod tests {
         // uptime_monitor should NOT be in results
         let uptime_ran = results.iter().any(|(id, _)| id == "uptime_monitor");
         assert!(!uptime_ran, "Disabled sun should not execute on tick");
-        // Should have 9 results (10 - 1 disabled)
-        assert_eq!(results.len(), 9, "Should execute 9 of 10 suns");
+        // Should have 6 results (7 - 1 disabled)
+        assert_eq!(results.len(), 6, "Should execute 6 of 7 suns");
     }
 
     #[test]

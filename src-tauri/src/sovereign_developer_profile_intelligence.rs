@@ -214,9 +214,7 @@ pub(super) fn compute_completeness(
         ),
         compute_dimension_completeness(
             "Skills",
-            skills.top_affinities.len()
-                + skills.playbook_progress.completed_lessons as usize
-                + skills.engagement_sources.len(),
+            skills.top_affinities.len() + skills.engagement_sources.len(),
             15,
         ),
         compute_dimension_completeness(
@@ -509,19 +507,6 @@ pub fn export_as_markdown(profile: &SovereignDeveloperProfile) -> String {
         }
         md.push('\n');
     }
-    let pp = &profile.skills.playbook_progress;
-    md.push_str(&format!(
-        "**STREETS Progress:** {}/{} lessons",
-        pp.completed_lessons, pp.total_lessons
-    ));
-    if !pp.completed_modules.is_empty() {
-        md.push_str(&format!(
-            " (completed: {})",
-            pp.completed_modules.join(", ")
-        ));
-    }
-    md.push_str("\n\n");
-
     // Preferences
     md.push_str("## Preferences\n\n");
     if !profile.preferences.interests.is_empty() {

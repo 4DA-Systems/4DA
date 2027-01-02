@@ -241,19 +241,6 @@ impl RuntimePaths {
         self.resource_dir.join("locales")
     }
 
-    /// STREETS playbook docs — bundled with the app
-    pub fn streets_docs_dir(&self) -> PathBuf {
-        self.resource_dir.join("docs").join("streets")
-    }
-
-    /// STREETS regions for price tracker — bundled with the app
-    pub fn streets_regions_dir(&self) -> PathBuf {
-        self.resource_dir
-            .join("docs")
-            .join("streets")
-            .join("regions")
-    }
-
     /// OCR models directory — bundled with the app
     pub fn ocr_models_dir(&self) -> PathBuf {
         // Dev: src-tauri/models, Prod: resource_dir/models

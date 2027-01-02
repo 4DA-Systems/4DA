@@ -276,6 +276,7 @@
 - **Tier structure:** Free → Signal ($12/mo, $99/yr) → Team ($29/seat/mo) → Enterprise (custom).
 - **Backwards compat:** Legacy `"pro"` in settings.json is accepted via `is_paid_tier()`; new activations write `"signal"`. (User-facing language is always "Signal"; `ProGate`/`isPro` internal code is fine.)
 - **Removed:** `STREETS_COMMUNITY_FEATURES`, `STREETS_COHORT_FEATURES`, `is_streets_feature_available()`, `require_streets_feature()`, `get_streets_tier()`, `activate_streets_license`.
+- **Amended by:** AD-058 (2027-01-02): the STREETS playbook is deleted.
 - **Date:** 2026-03-10
 - **Status:** Final
 
@@ -974,6 +975,22 @@
 - **Amends:** the 2026-06-11 licence split (app FSL, MCP Apache), by adding one Apache crate inside the FSL repository, and AD-056 rule 3.
 - **Date:** 2026-11-01
 - **Status:** Accepted (takes effect with the first wasm-shipping MCP release)
+
+### AD-058: STREETS Is Deleted
+- **Decision:** 2027-01-02, by the operator. The STREETS course is deleted, not moved: the pages on 4da.ai (the landing page, seven modules and the income map, in 13 languages), the source lessons in `docs/streets`, the copy every installer carried, and the app code that only read them. The operator keeps a local archive. Last commit that holds it: `4f05fc521`.
+- **Rationale:** STREETS was 93 of the 116 pages in the sitemap of a site about dependency safety, and almost nobody read it. Parts were out of date, including lessons selling "4DA Pro", a retired name. The app had carried 108 lesson files since the Playbook tab was retired in June 2026, with no screen that showed them.
+- **Old addresses answer 404.** They do not redirect to the home page: a redirect to an unrelated page is a soft 404. `site/functions/streets/[[path]].js` gives that answer, because Cloudflare Pages keeps serving its stored copy of a removed page for up to a week.
+- **Installer:** a Windows upgrade or uninstall removes the 108 files that 1.0.0 to 1.0.4 installed, by exact name (`src-tauri/windows/hooks.nsh`).
+- **What stays, on purpose:**
+  - `/api/streets/activate`. App 1.0.0 activates licences there (`NETWORK.md`). Removing it would break paying customers.
+  - The `streets_*` names in Stripe metadata, which existing licences carry.
+  - The `playbook_progress` table and the `streets_engine` column and field. They are in the released schema and the scoring output; dropping them is a migration of its own.
+  - The STREETS Collection in the merch store.
+- **Considered:**
+  - *Move the lessons to a public GitHub repository, with redirects:* Recommended by the lead; the operator chose deletion.
+- **Amends:** AD-022, which said the playbook stays free and publishes on 4da.ai.
+- **Date:** 2027-01-02
+- **Status:** Final
 
 ---
 

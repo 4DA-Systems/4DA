@@ -26,7 +26,7 @@
  *     document their retirement (path allowlist below).
  *   - "compound" about anything other than what 4DA knows: "compound
  *     interest", "Consequences Compound" (wisdom principle W-1), "decision
- *     debt compounds". The STREETS course is excluded by path.
+ *     debt compounds".
  *
  * Escape hatch: `retired-ok: <reason>` in a comment on the line or the line
  * above. Reserved for quoting the claim as history — never for making it.
@@ -99,11 +99,7 @@ const ALLOWLIST = [
   /^scripts\/check-retired-claims(\.test)?\.cjs$/,
 ];
 
-// STREETS course content uses "compound" about income streams — unrelated.
 const EXCLUDE = [
-  /^streets-course\//,
-  /^docs\/streets\//,
-  /^site\/src\/streets\//,
   /^site\/_site\//,
   /[._]test\.(ts|tsx|cjs|js)$/,
   /_tests\.rs$/,
