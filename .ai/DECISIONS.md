@@ -979,7 +979,7 @@
 ### AD-058: STREETS Is Deleted
 - **Decision:** 2027-01-02, by the operator. The STREETS course is deleted, not moved: the pages on 4da.ai (the landing page, seven modules and the income map, in 13 languages), the source lessons in `docs/streets`, the copy every installer carried, and the app code that only read them. The operator keeps a local archive. Last commit that holds it: `4f05fc521`.
 - **Rationale:** STREETS was 93 of the 116 pages in the sitemap of a site about dependency safety, and almost nobody read it. Parts were out of date, including lessons selling "4DA Pro", a retired name. The app had carried 108 lesson files since the Playbook tab was retired in June 2026, with no screen that showed them.
-- **Old addresses answer 404.** They do not redirect to the home page: a redirect to an unrelated page is a soft 404.
+- **Old addresses answer 404.** They do not redirect to the home page: a redirect to an unrelated page is a soft 404. `site/functions/streets/[[path]].js` gives that answer, because Cloudflare Pages keeps serving its stored copy of a removed page for up to a week.
 - **Installer:** a Windows upgrade or uninstall removes the 108 files that 1.0.0 to 1.0.4 installed, by exact name (`src-tauri/windows/hooks.nsh`).
 - **What stays, on purpose:**
   - `/api/streets/activate`. App 1.0.0 activates licences there (`NETWORK.md`). Removing it would break paying customers.
