@@ -468,7 +468,7 @@ function draw(){
 /* ------------------------------------------------------------------ run loop: only while the sun is on screen */
 const BG = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || [0,0,0]).slice(0, 3).map(v => v/255);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let paused = calm.matches, seen = true, raf = 0, last = 0, avg = 16, settle = 0, before = 0, prev = 1, bar = 24;
+let paused = calm.matches, seen = true, raf = 0, last = 0, avg = 16, settle = 0, before = 0, prev = 1, bar = 24, crawl = 0;
 function size(){
   const w = box.clientWidth, h = box.clientHeight, d = min(devicePixelRatio || 1, 2), k = min(1, 1800/(max(w, h)*d));
   const nw = max(2, Math.round(w*d*k)), nh = max(2, Math.round(h*d*k)); if (nw === W && nh === H) return;
@@ -476,13 +476,16 @@ function size(){
 }
 /* Lower the detail while that makes it smoother. If it doesn't, the frame rate is capped (a phone in Low Power Mode), so give the detail back. */
 function adapt(ms){
-  if (ms > 250) return; avg += (ms - avg)*.08; if (++settle < 45) return;
+  if (ms > 250) { if (++crawl > 3) rest(); return; }   // one long frame is a hiccup; four in a row is a computer without a usable GPU
+  crawl = 0; avg += (ms - avg)*.08; if (++settle < (avg > 70 ? 12 : 45)) return;
   if (before && avg > before*.93) { scale = prev; bar = avg*1.2; before = 0; settle = 0; return; }
   before = 0;
   if (avg > bar && scale > .42) { before = avg; prev = scale; scale = max(.42, scale*.8); }
-  else if (avg > 70) { paused = true; label(); }   // far too slow to enjoy: rest on a still frame, and let the visitor press Play
+  else if (avg > 70) rest();
   settle = 0;
 }
+/* far too slow to enjoy, and it would drag the page's scrolling down with it: a still frame, and the visitor can press Play */
+function rest(){ paused = true; crawl = 0; avg = 16; label(); }
 /* A 120 or 240 Hz screen would redraw this slow fire far more often than anyone can see: left alone it runs at 60 to 100 frames a second. In the hand, every frame. */
 function frame(now){
   raf = 0; const ms = now - last; if (ms < 9.5 && !cam.drag && abs(cam.vy) < .05) return run(); last = now; if (!lost) { adapt(ms); const dt = min(ms/1000, .05); if (paused) camera(dt); else step(dt); draw(); }
