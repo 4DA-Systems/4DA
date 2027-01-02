@@ -67,6 +67,8 @@
       font-size: 13px;
       font-weight: 500;
     }
+    /* .nav-links a outranks .nav-cta: without this the label is grey, and white on white under the pointer */
+    .nav-links .nav-cta, .nav-links .nav-cta:hover { color: var(--bg); }
     .nav-cta:hover { opacity: 0.9; }
 
     /* ---- Hero ---- */
@@ -627,7 +629,9 @@
     .footer-brand span { color: var(--text-muted); font-weight: 400; font-size: 13px; }
     .footer-links {
       display: flex;
-      gap: 24px;
+      flex-wrap: wrap;
+      white-space: nowrap;
+      gap: 12px 24px;
       font-size: 14px;
       color: var(--text-muted);
     }
@@ -667,7 +671,7 @@
 
     /* ---- Responsive ---- */
     @media (max-width: 768px) {
-      .flywheel-grid { grid-template-columns: 1fr; }
+      .flywheel-grid { grid-template-columns: minmax(0, 1fr); }
       .offer-grid { grid-template-columns: 1fr; }
       .nav-hamburger { display: block; }
       .nav-links {
@@ -693,5 +697,7 @@
       .engine-grid { grid-template-columns: 1fr; }
       .pricing-grid { grid-template-columns: 1fr; }
       .footer-inner { flex-direction: column; text-align: center; }
+      .footer-inner > * { min-width: 0; max-width: 100%; }
+      .footer-links { justify-content: center; }
     }
   </style>

@@ -106,20 +106,14 @@ permalink: "/index.html"
       font-size: 13px;
       font-weight: 500;
     }
+    /* .nav-links a outranks .nav-cta: without this the label is grey, and white on white under the pointer */
+    .nav-links .nav-cta, .nav-links .nav-cta:hover { color: var(--bg); }
     .nav-cta:hover { opacity: 0.9; }
 
     /* ---- Hero ---- */
     .hero {
       padding: 140px 0 80px;
       text-align: center;
-    }
-    .hero-logo {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      margin: 0 auto 40px;
-      display: block;
-      filter: drop-shadow(0 0 32px rgba(249, 115, 22, 0.25));
     }
     .hero-label {
       display: inline-block;
@@ -164,6 +158,42 @@ permalink: "/index.html"
     .btn-primary:hover { opacity: 1; box-shadow: 0 4px 24px rgba(255,255,255,0.12); }
     .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
     .btn-secondary:hover { border-color: var(--text-muted); opacity: 1; }
+
+    /* ---- Live sun ---- */
+    /* keeps the page from sliding sideways on phones and tablets, which would fight with spinning the sun */
+    .mcp-grid > * { min-width: 0; }
+    @media (max-width: 1023px) { .footer-inner { flex-direction: column; text-align: center; } .footer-inner > *, .footer-brand { min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: center; } }
+    @media (max-width: 400px) { .download-table th, .download-table td { padding-left: 6px; padding-right: 6px; overflow-wrap: anywhere; } }
+    .hero:has(.sun) { padding-top: 24px; overflow: clip; }
+    .sun { position: relative; width: 100vw; margin-left: calc(50% - 50vw); height: min(100vw, 60svh, 640px); margin-bottom: 20px; }
+    .sun img, .sun canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .sun img { pointer-events: none; object-fit: contain; transition: opacity .6s; }
+    .sun canvas { touch-action: pan-y pinch-zoom; cursor: grab; outline: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    .sun canvas:active { cursor: grabbing; }
+    .sun:has(canvas:focus-visible) { outline: 2px solid var(--accent); outline-offset: -8px; border-radius: var(--radius); }
+    .sun.live img { opacity: 0; }
+    .sun:not(.live) canvas { visibility: hidden; }   /* a canvas that lost the GPU paints white */
+    .hero .sun p { position: absolute; left: 0; right: 0; bottom: 20px; margin: 0 auto; font-size: 13px; line-height: 1.4; color: #A98B72; pointer-events: none; opacity: 0; transition: opacity .6s; }
+    .hero .sun.live p { opacity: 1; }
+    .hero .sun p.used { opacity: 0; }
+    .sun button { position: absolute; right: max(16px, calc(50vw - 480px)); bottom: 8px; width: 44px; height: 44px; display: none; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+    .sun.live button { display: grid; }
+    .sun button:hover { color: var(--text); }
+    .sun svg { fill: currentColor; }
+    .sun button .i-play, .sun button[data-paused=true] .i-pause { display: none; }
+    .sun button[data-paused=true] .i-play { display: block; }
+    .hero-copy { position: relative; }
+    .hero-top .hero-start { margin: 32px auto 40px; }
+    @media (min-width: 1100px) {
+      .hero:has(.sun) { padding-top: 0; }
+      .hero-top { display: grid; grid-template-columns: 600px minmax(0, 1fr); align-items: center; width: min(1240px, 100vw - 64px); margin-left: calc(50% - min(620px, 50vw - 32px)); min-height: min(92svh, 820px); text-align: left; }
+      .hero-top .hero-copy { grid-area: 1 / 1; z-index: 1; }
+      .hero-top .hero-copy p { margin-left: 0; }
+      .hero-top .hero-start { margin: 36px 0 0; max-width: none; }
+      .sun { grid-area: 1 / 2; width: auto; height: min(92svh, 820px); margin: 0 max(-120px, 620px - 50vw) 0 -60px; }
+      .sun button { right: 24px; bottom: 24px; }
+      .hero .sun p { bottom: 36px; text-align: center; margin: 0 auto; }
+    }
 
     /* ---- Visual Break (sun video) ---- */
     .visual-break {
@@ -816,7 +846,9 @@ permalink: "/index.html"
     .footer-brand span { color: var(--text-muted); font-weight: 400; font-size: 13px; }
     .footer-links {
       display: flex;
-      gap: 24px;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      white-space: nowrap;
       font-size: 14px;
       color: var(--text-muted);
     }
@@ -910,7 +942,6 @@ permalink: "/index.html"
     }
     @media (max-width: 640px) {
       .hero { padding: 100px 0 56px; }
-      .hero-logo { width: 56px; height: 56px; }
       .visual-break { padding: 24px 0; }
       .visual-break-inner { width: 200px; height: 200px; }
       .gallery { padding: 56px 0; }
@@ -996,12 +1027,17 @@ permalink: "/index.html"
   <!-- 1. Hero -->
   <header class="hero">
     <div class="container">
-      <img src="hero-sun.jpg" alt="4DA" class="hero-logo" width="72" height="72">
+      <!-- The live sun (sun.js). The picture shows until it is running, and stays if it can't run. -->
+      <div class="hero-top">
+      <div class="sun" id="sun">
+        <img src="/sun-still.webp" alt="The 4DA sun" width="1000" height="1000" fetchpriority="high">
+        <p>Drag to spin it. Tap for a flare.</p>
+        <button type="button" aria-label="Pause the sun"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M5 3l8 5-8 5z"/></svg></button>
+      </div>
+      <div class="hero-copy">
       <div class="hero-label">Dependency Intelligence</div>
       <h1>All signal.<br><span>No feed.</span></h1>
       <p>4DA knows every dependency on your machine and tells you &mdash; and your coding agent &mdash; what changed and exactly what to run. Privately, locally.</p>
-      <p style="font-size:15px; color:var(--text-muted); max-width:560px; margin:8px auto 16px;">It reads the lockfiles across all your projects, checks the exact installed versions against OSV advisories and registry releases, and names the fix: the version that clears each advisory, and whether a lockfile refresh is enough or which parent package to upgrade. No account, and your source code never leaves the machine.</p>
-      <p style="font-size:14px; color:var(--text-muted); max-width:520px; margin:0 auto 48px;">npm, pnpm, Yarn, Bun, Cargo, Python and Go lockfiles today, with early Ruby and PHP support. Maven, Gradle and .NET are not covered yet.</p>
       <div class="hero-start">
         <div class="start-card">
           <div class="start-card-label">In Claude Code, Cursor, or Windsurf?</div>
@@ -1022,6 +1058,10 @@ permalink: "/index.html"
           <a href="/docs/install/" class="start-card-link">Install guide &rarr;</a>
         </div>
       </div>
+      </div>
+      </div>
+      <p style="font-size:15px; color:var(--text-muted); max-width:560px; margin:8px auto 16px;">It reads the lockfiles across all your projects, checks the exact installed versions against OSV advisories and registry releases, and names the fix: the version that clears each advisory, and whether a lockfile refresh is enough or which parent package to upgrade. No account, and your source code never leaves the machine.</p>
+      <p style="font-size:14px; color:var(--text-muted); max-width:520px; margin:0 auto;">npm, pnpm, Yarn, Bun, Cargo, Python and Go lockfiles today, with early Ruby and PHP support. Maven, Gradle and .NET are not covered yet.</p>
       <div style="margin-top: 28px; font-size: 13px; color: var(--text-muted); letter-spacing: 0.02em;">Runs locally &middot; Zero telemetry &middot; BYOK &middot; AI offline with Ollama</div>
       <div style="margin-top:48px; max-width:720px; margin-left:auto; margin-right:auto;">
         <img src="screenshots/01-brief.png" alt="4DA Brief: each version-confirmed advisory in your projects, with the version that clears it and the command to run" width="2560" height="1600" style="width:100%; height:auto; border-radius:12px; border:1px solid var(--border); box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
@@ -1629,4 +1669,5 @@ npx <span class="string">@4da/mcp-server</span>
       });
     })();
   </script>
+  <script src="/sun.js" defer></script>
 {% endblock %}

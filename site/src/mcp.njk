@@ -36,7 +36,7 @@ permalink: "/mcp/"
     .mcp-hero h1 { font-size: 40px; font-weight: 600; letter-spacing: -.02em; margin: 12px 0 10px; }
     .mcp-hero p { color: var(--text-secondary); max-width: 58ch; margin: 0 auto; }
 
-    .mcp-install { display: grid; gap: 14px; margin: 40px 0 12px; }
+    .mcp-install { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 40px 0 12px; }   /* long commands scroll in their box, not the page */
     .mcp-client { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
     .mcp-client h3 { font-size: 15px; margin-bottom: 10px; }
     .mcp-cmd { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 8px 8px 12px; overflow-x: auto; }
