@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const { parseWrittenCount, decide, servedPath, auditUrls, auditSecurityTxt } = require('./verify-site-build.cjs');
+const { parseWrittenCount, decide, servedPath, auditUrls, auditSecurityTxt, auditOutsideLoads } = require('./verify-site-build.cjs');
 
 /** A built page with the head tags the audit reads. */
 function page(rel, { canonical, ogUrl, noindex } = {}) {
@@ -142,4 +142,50 @@ test('auditSecurityTxt rejects a missing, unreadable or too-distant Expires, and
   assert.match(auditSecurityTxt(securityTxt('next-year'), now).problems[0], /no readable Expires/);
   assert.match(auditSecurityTxt(securityTxt('2029-01-01T00:00:00Z'), now).problems[0], /more than a year ahead/);
   assert.match(auditSecurityTxt('Expires: 2027-12-01T00:00:00Z\n', now).problems[0], /no Contact line/);
+});
+
+const built = (body, rel = 'index.html') => [{ rel, text: `<!doctype html><html><head>${body}</head></html>` }];
+
+test('auditOutsideLoads names each other host once, with the pages that load from it', () => {
+  const fonts = '<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet">';
+  assert.deepEqual(auditOutsideLoads([...built(fonts), ...built(fonts, 'signal.html')]), [
+    'index.html and 1 more: loads from fonts.googleapis.com',
+  ]);
+});
+
+test('auditOutsideLoads sees every way markup and styles can load a file', () => {
+  for (const body of [
+    '<link rel="preconnect" href="https://other.example">',
+    "<link rel='icon' href='//other.example/a.svg'>",
+    '<script defer src="https://other.example/a.js"></script>',
+    '<img alt="" src="https://other.example/a.png">',
+    '<img alt="" src="/a.png" srcset="/a.png 1x, https://other.example/b.png 2x">',
+    '<video poster="https://other.example/a.jpg"></video>',
+    '<iframe src="https://other.example/"></iframe>',
+    "<style>@import 'https://other.example/a.css';</style>",
+    '<style>@font-face { src: url(https://other.example/a.woff2) }</style>',
+    '<div style="background:url(https://other.example/a.png)"></div>',
+    '<script>const a = 1;</script ><img alt="a > b" src="https://other.example/a.png">',
+    '<SCRIPT SRC="https://other.example/a.js"></SCRIPT>',
+  ]) {
+    assert.deepEqual(auditOutsideLoads(built(body)), ['index.html: loads from other.example'], body);
+  }
+  assert.deepEqual(auditOutsideLoads([{ rel: 'scan/styles.css', text: 'a { background: url("https://other.example/a.png") }' }]), [
+    'scan/styles.css: loads from other.example',
+  ]);
+});
+
+test('auditOutsideLoads lets through links, this site, data: and text that only looks like a tag', () => {
+  for (const body of [
+    '<a href="https://github.com/4DA-Systems/4DA">GitHub</a>',
+    '<link rel="canonical" href="https://4da.ai/"><link rel="alternate" hreflang="de" href="https://4da.ai/streets/de/">',
+    '<link rel="alternate" type="application/rss+xml" href="https://other.example/feed">',
+    '<link rel="preload" href="/fonts/a.woff2" as="font"><img alt="" src="https://4da.ai/og-image.png">',
+    "<link rel=\"icon\" href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E\">",
+    "<script>el.innerHTML = '<img src=\"https://other.example/a.png\">';</script>",
+    '<code>&lt;script src="https://other.example/a.js"&gt;</code>',
+    '<!-- <img alt="" src="https://other.example/a.png"> -->',
+  ]) {
+    assert.deepEqual(auditOutsideLoads(built(body)), [], body);
+  }
 });

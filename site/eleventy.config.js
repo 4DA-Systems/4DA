@@ -6,6 +6,9 @@ export default function(eleventyConfig) {
   // shows until it runs (and stays when it cannot).
   eleventyConfig.addPassthroughCopy({ "sun.js": "sun.js" });
   eleventyConfig.addPassthroughCopy({ "sun-still.webp": "sun-still.webp" });
+  // Inter and JetBrains Mono with their licences, declared in _includes/head.njk.
+  // (scan/ carries its own copies: it is self-contained.)
+  eleventyConfig.addPassthroughCopy({ "fonts": "fonts" });
   // The licence email's header mark (email-shell.js). Emails must reference it by
   // absolute URL — Gmail strips data: URIs — so it has to be a hosted asset.
   eleventyConfig.addPassthroughCopy({ "email-sun.jpg": "email-sun.jpg" });
