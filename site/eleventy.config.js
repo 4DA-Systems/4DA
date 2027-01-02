@@ -2,6 +2,10 @@ export default function(eleventyConfig) {
   // Pass through static assets from site root to output root
   eleventyConfig.addPassthroughCopy({ "hero-bg.mp4": "hero-bg.mp4" });
   eleventyConfig.addPassthroughCopy({ "hero-sun.jpg": "hero-sun.jpg" });
+  // The live sun in the home page's hero: the WebGL renderer, and the picture that
+  // shows until it runs (and stays when it cannot).
+  eleventyConfig.addPassthroughCopy({ "sun.js": "sun.js" });
+  eleventyConfig.addPassthroughCopy({ "sun-still.webp": "sun-still.webp" });
   // The licence email's header mark (email-shell.js). Emails must reference it by
   // absolute URL — Gmail strips data: URIs — so it has to be a hosted asset.
   eleventyConfig.addPassthroughCopy({ "email-sun.jpg": "email-sun.jpg" });

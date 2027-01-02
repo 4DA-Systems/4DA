@@ -126,6 +126,8 @@
       .nav-links { gap: 14px; }
       .nav-links .hide-mobile { display: none; }
     }
+    /* Long words in the translated titles do not fit two to a row on a small phone */
+    @media (max-width: 420px) { .module-pager { flex-direction: column; } .module-pager a { max-width: none; } .module-pager .pager-next { margin-left: 0; } }
   </style>
 
 </head>
